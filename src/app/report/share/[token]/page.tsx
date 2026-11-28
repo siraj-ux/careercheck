@@ -10,7 +10,7 @@ import {
 import { RiasecRadarChart } from '@/components/report/RiasecRadarChart';
 import { AptitudeBars } from '@/components/report/AptitudeBars';
 import { PersonalitySpectrums } from '@/components/report/PersonalitySpectrums';
-import { CareerCards } from '@/components/report/CareerCards';
+import { CourseCards } from '@/components/report/CourseCards';
 import { CollegeCards } from '@/components/report/CollegeCards';
 import { ConsultantCollegeNotice } from '@/components/report/ConsultantCollegeNotice';
 import { BrandLogo } from '@/components/common/BrandLogo';
@@ -154,9 +154,11 @@ function SharedReportContent({ token }: { token: string }) {
           <PersonalitySpectrums spectrums={report.personalitySpectrums} />
         )}
 
-        {/* Section 4: Careers */}
-        {isPaid && report.careers && (
-          <CareerCards careers={report.careers} />
+        {/* Section 4: Suggested Courses (Strictly from Database Table 'courses') */}
+        {isPaid && report.courses && (
+          <section id="courses" className="space-y-4">
+            <CourseCards courses={report.courses} />
+          </section>
         )}
 
         {/* Section 5: Colleges (Hidden by default; consultant will share colleges) */}

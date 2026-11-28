@@ -42,6 +42,7 @@ export interface StudentCollegePreferences {
   preferredCities?: string[] | null;
   relocate?: boolean | number | null;
   level?: 'UG' | 'PG';
+  targetCourseNames?: string[]; // Names of the matched courses suggested to this student!
 }
 
 /**
@@ -103,6 +104,20 @@ export function matchColleges(
         courses = JSON.parse(col.coursesJson);
       } catch {
         courses = [];
+      }
+    }
+
+    // 4. Course alignment check:
+    // If college has courses configured (courses.length > 0) AND student has matched courses:
+    // A college is ONLY suggested if it offers at least one of the student's matched courses!
+    if (prefs.targetCourseNames && prefs.targetCourseNames.length > 0 && courses.length > 0) {
+      const targetLower = prefs.targetCourseNames.map((c) => c.toLowerCase().trim());
+      const hasCourseMatch = courses.some((offered) => {
+        const oLower = offered.toLowerCase().trim();
+        return targetLower.some((t) => oLower.includes(t) || t.includes(oLower));
+      });
+      if (!hasCourseMatch) {
+        continue; // Exclude colleges that do not offer any of the student's matched courses!
       }
     }
 

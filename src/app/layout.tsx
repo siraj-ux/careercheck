@@ -59,8 +59,12 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${poppins.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-[#F2F2F2] text-zinc-950 font-sans selection:bg-[#EBF3FB] selection:text-[#004C99]">
+      <body
+        className="min-h-full flex flex-col bg-[#F2F2F2] text-zinc-950 font-sans selection:bg-[#EBF3FB] selection:text-[#004C99]"
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>

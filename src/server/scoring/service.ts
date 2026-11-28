@@ -10,12 +10,14 @@ import {
 } from '@/server/db/schema/tests';
 import { careerMatches } from '@/server/db/schema/careers';
 import { colleges } from '@/server/db/schema/colleges';
+import { courses } from '@/server/db/schema/courses';
 import { calculateRiasecScores, RiasecInputItem } from './riasec';
 import { calculateAptitudeScores, AptitudeInputItem } from './aptitude';
 import { calculatePersonalityScores, PersonalityInputItem } from './personality';
 import { calculateValuesScores, ValuesInputItem } from './values';
 import { matchCareers, MatchedCareerResult } from './careerMatching';
 import { matchColleges, CollegeMatchingResult } from './collegeMatching';
+import { matchCourses, CourseMatchingResult } from './courseMatching';
 import { SpectrumKey, RiasecLetter, AptitudeSubType } from '@/config/scoring';
 
 /**
@@ -190,6 +192,7 @@ export interface ReportPayload {
   personalitySpectrums: Record<SpectrumKey, number> | null;
   topValues: string[] | null;
   careers: MatchedCareerResult[] | null;
+  courses: CourseMatchingResult | null;
   colleges: CollegeMatchingResult | null;
 }
 
@@ -255,6 +258,7 @@ export async function getReportDataForUser(
       personalitySpectrums: null, // Gated
       topValues: null, // Gated
       careers: null, // Gated
+      courses: null, // Gated
       colleges: null, // Gated
     };
   }
@@ -280,10 +284,41 @@ export async function getReportDataForUser(
     },
   }));
 
-  // Match colleges based on student profile
+  // 1. Fetch student profile and courses strictly from database 'courses' table
   const [profile] = await db.select().from(studentProfiles).where(eq(studentProfiles.userId, userId)).limit(1);
-  const allColleges = await db.select().from(colleges);
+  const allCourses = await db.select().from(courses);
 
+  let studentInterests: string[] = [];
+  try {
+    if (profile?.interestsJson) {
+      studentInterests = JSON.parse(profile.interestsJson);
+    }
+  } catch {
+    studentInterests = [];
+  }
+
+  // Calculate ONLY matching courses that fit the student according to report metrics
+  const courseMatches = matchCourses(allCourses, {
+    level: user.level ?? 'UG',
+    stream: profile?.stream ?? 'Science PCM',
+    riasecScores: radarScores,
+    aptitudeScores: {
+      logical: aptitudeScores.logical,
+      verbal: aptitudeScores.verbal,
+      spatial: aptitudeScores.spatial,
+      overall: aptitudeScores.overall,
+    },
+    interests: studentInterests,
+  });
+
+  const matchedCourseNames = [
+    ...courseMatches.primary,
+    ...courseMatches.alternative,
+    ...courseMatches.backup,
+  ].map((c) => c.name);
+
+  // 2. Match colleges: only suggest colleges that offer the student's matched courses
+  const allColleges = await db.select().from(colleges);
   let preferredCities: string[] = [];
   try {
     if (profile?.preferredCitiesJson) {
@@ -300,6 +335,7 @@ export async function getReportDataForUser(
     preferredCities,
     relocate: profile?.relocate === 1,
     level: user.level ?? 'UG',
+    targetCourseNames: matchedCourseNames,
   });
 
   return {
@@ -320,6 +356,7 @@ export async function getReportDataForUser(
     personalitySpectrums: JSON.parse(resultRecord.personalitySpectrumsJson),
     topValues: JSON.parse(resultRecord.topValuesJson),
     careers: formattedCareers,
+    courses: courseMatches,
     colleges: collegeMatches,
   };
 }

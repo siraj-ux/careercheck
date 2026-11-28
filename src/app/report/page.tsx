@@ -15,7 +15,7 @@ import {
 import { RiasecRadarChart } from '@/components/report/RiasecRadarChart';
 import { AptitudeBars } from '@/components/report/AptitudeBars';
 import { PersonalitySpectrums } from '@/components/report/PersonalitySpectrums';
-import { CareerCards } from '@/components/report/CareerCards';
+import { CourseCards } from '@/components/report/CourseCards';
 import { CollegeCards } from '@/components/report/CollegeCards';
 import { ConsultantCollegeNotice } from '@/components/report/ConsultantCollegeNotice';
 import { UnlockCard } from '@/components/report/UnlockCard';
@@ -154,7 +154,7 @@ function ReportContent() {
     { id: 'interests', label: 'Interests (RIASEC)', locked: false },
     { id: 'aptitude', label: 'Aptitude Sub-Scores', locked: false },
     { id: 'personality', label: 'Personality Spectrums', locked: !isPaid },
-    { id: 'careers', label: 'Matched Careers', locked: !isPaid },
+    { id: 'courses', label: 'Suggested Courses', locked: !isPaid },
     {
       id: 'colleges',
       label: FEATURES.SHOW_COLLEGES_ON_REPORT
@@ -183,9 +183,8 @@ function ReportContent() {
             <span className="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded-full">
               Assessment Report
             </span>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-              isPaid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
-            }`}>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isPaid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
+              }`}>
               {isPaid ? 'Career Plan ✓' : 'Free Discovery'}
             </span>
           </div>
@@ -281,11 +280,10 @@ function ReportContent() {
                     key={anchor.id}
                     type="button"
                     onClick={() => scrollToAnchor(anchor.id)}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-all ${
-                      activeSection === anchor.id
-                        ? 'bg-indigo-50 text-indigo-900 font-bold'
-                        : 'text-zinc-600 hover:bg-zinc-50'
-                    }`}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-all ${activeSection === anchor.id
+                      ? 'bg-indigo-50 text-indigo-900 font-bold'
+                      : 'text-zinc-600 hover:bg-zinc-50'
+                      }`}
                   >
                     <span>{anchor.label}</span>
                     {anchor.locked && (
@@ -347,10 +345,10 @@ function ReportContent() {
                   </section>
                 )}
 
-                {/* Section 4: Matched Careers */}
-                {reportData.careers && (
-                  <section id="careers" className="scroll-mt-24 space-y-4">
-                    <CareerCards careers={reportData.careers} />
+                {/* Section 4: Suggested Courses (Strictly from Database Table 'courses') */}
+                {reportData.courses && (
+                  <section id="courses" className="scroll-mt-24 space-y-4">
+                    <CourseCards courses={reportData.courses} />
                   </section>
                 )}
 
