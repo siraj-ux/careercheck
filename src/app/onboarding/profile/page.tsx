@@ -67,12 +67,18 @@ const INTEREST_CHIPS = [
 ];
 
 const POPULAR_CITIES = [
+  'Bangalore',
+  'Mangalore',
+  'Mysore',
+  'Chennai',
+  'Coimbatore',
+  'Kochi',
+  'Calicut',
+  'Trivandrum',
   'Delhi-NCR',
   'Mumbai',
-  'Bengaluru',
   'Pune',
   'Hyderabad',
-  'Chennai',
   'Kolkata',
   'Ahmedabad',
 ];
@@ -99,7 +105,7 @@ function ProfileIntakeContent() {
   const [pgCgpaOrPercent, setPgCgpaOrPercent] = useState<string>('8.4 CGPA');
 
   const [interests, setInterests] = useState<string[]>(['Design & Creative', 'Software & AI']);
-  const [preferredCities, setPreferredCities] = useState<string[]>(['Bengaluru', 'Pune']);
+  const [preferredCities, setPreferredCities] = useState<string[]>(['Bangalore', 'Kochi']);
   const [relocate, setRelocate] = useState<boolean>(true);
 
   const [budgetBand, setBudgetBand] = useState<string>('5-10L');

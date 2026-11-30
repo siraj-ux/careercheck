@@ -4,6 +4,7 @@ import { eq, and, gt, isNull, count } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import { users, authSessions, studentProfiles, consentRecords } from '@/server/db/schema/users';
 import { otpCodes } from '@/server/db/schema/system';
+import { sendFast2SmsOtp } from '@/server/sms/fast2sms';
 
 const COOKIE_NAME = 'cc_session';
 const SESSION_EXPIRY_DAYS = 30;
@@ -116,12 +117,22 @@ export async function logoutUser(): Promise<void> {
 }
 
 /**
+ * Helper to check whether OTP mocking is active.
+ * When OTP_MOCK_ENABLED=true, returns mock code '123456'.
+ * When OTP_MOCK_ENABLED=false (or in production without mock flag), Fast2SMS is used for live delivery.
+ */
+export function isOtpMockEnabled(): boolean {
+  if (process.env.OTP_MOCK_ENABLED === 'true') return true;
+  if (process.env.OTP_MOCK_ENABLED === 'false') return false;
+  return process.env.NODE_ENV !== 'production';
+}
+
+/**
  * Handles Phone + OTP send request with strict rate-limiting.
+ * Uses Fast2SMS when OTP_MOCK_ENABLED is false.
  */
 export async function sendOtp(phone: string): Promise<{ success: boolean; error?: string; mockCode?: string }> {
-  const isMock =
-    process.env.OTP_MOCK_ENABLED === 'true' ||
-    (process.env.OTP_MOCK_ENABLED !== 'false' && process.env.NODE_ENV !== 'production');
+  const isMock = isOtpMockEnabled();
   const now = new Date();
   const windowStart = new Date(now.getTime() - OTP_WINDOW_MS).toISOString();
 
@@ -142,6 +153,17 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
     const code = isMock ? '123456' : `${crypto.randomInt(100000, 999999)}`;
     const codeHash = hashToken(code);
     const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString(); // 10 minutes
+
+    // When mock is false, dispatch the 6-digit OTP via Fast2SMS Smart OTP provider
+    if (!isMock) {
+      const smsResult = await sendFast2SmsOtp({ phone, code });
+      if (!smsResult.success) {
+        return {
+          success: false,
+          error: smsResult.error || 'Failed to dispatch SMS verification code via Fast2SMS.',
+        };
+      }
+    }
 
     await db.insert(otpCodes).values({
       id: crypto.randomUUID(),
@@ -164,7 +186,12 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
         mockCode: '123456',
       };
     }
-    throw err;
+    const msg = err instanceof Error ? err.message : 'Database error storing OTP';
+    console.error('[sendOtp] Error sending OTP:', msg);
+    return {
+      success: false,
+      error: 'Failed to process OTP request. Please try again.',
+    };
   }
 }
 
@@ -193,9 +220,7 @@ export async function verifyOtpAndLogin(
 
   const otpRecord = matchingCodes.pop();
 
-  const isMock =
-    process.env.OTP_MOCK_ENABLED === 'true' ||
-    (process.env.OTP_MOCK_ENABLED !== 'false' && process.env.NODE_ENV !== 'production');
+  const isMock = isOtpMockEnabled();
 
   if (!otpRecord) {
     // In mock mode (local testing or OTP_MOCK_ENABLED=true on Vercel), allow standard mock code '123456'

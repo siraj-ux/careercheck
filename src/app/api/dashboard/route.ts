@@ -8,6 +8,7 @@ import { sessions, consultants } from '@/server/db/schema/consultants';
 import { messages } from '@/server/db/schema/messages';
 import { savedColleges, colleges } from '@/server/db/schema/colleges';
 import { results } from '@/server/db/schema/tests';
+import { payments } from '@/server/db/schema/payments';
 
 export async function GET() {
   try {
@@ -171,6 +172,46 @@ export async function GET() {
       }
     }
 
+    // 7. Fetch active plan details if user is on paid plan
+    let planDetails = null;
+    if (user.plan === 'paid') {
+      const [capturedPayment] = await db
+        .select({
+          id: payments.id,
+          amount: payments.amount,
+          currency: payments.currency,
+          status: payments.status,
+          planUnlocked: payments.planUnlocked,
+          razorpayOrderId: payments.razorpayOrderId,
+          razorpayPaymentId: payments.razorpayPaymentId,
+          createdAt: payments.createdAt,
+        })
+        .from(payments)
+        .where(and(eq(payments.userId, user.id), eq(payments.status, 'captured')))
+        .orderBy(desc(payments.createdAt))
+        .limit(1);
+
+      planDetails = {
+        name: 'Career Plan',
+        planType: capturedPayment?.planUnlocked || 'career_plan',
+        status: 'Active',
+        amount: capturedPayment?.amount ?? 149900,
+        currency: capturedPayment?.currency ?? 'INR',
+        priceFormatted: '₹1,499',
+        billingType: 'One-time investment · Lifetime Access',
+        purchasedAt: capturedPayment?.createdAt || null,
+        orderId: capturedPayment?.razorpayOrderId || null,
+        paymentId: capturedPayment?.razorpayPaymentId || null,
+        features: [
+          'Full 15-Page Psychometric Assessment Analysis',
+          'Curated Safe, Target & Reach College Recommendations',
+          '45-minute 1-on-1 Video Session with Certified Counselor',
+          'Personalized Milestone Action Roadmap',
+          '30-Day Direct Mentor Messaging Support',
+        ],
+      };
+    }
+
     return NextResponse.json({
       success: true,
       user: {
@@ -179,6 +220,7 @@ export async function GET() {
         plan: user.plan,
         level: user.level,
       },
+      planDetails,
       hasCompletedTest: Boolean(userResult),
       testResultSummary: userResult
         ? { id: userResult.id, riasecCode: userResult.riasecCode, completedAt: userResult.createdAt }

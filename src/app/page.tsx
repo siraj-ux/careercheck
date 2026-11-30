@@ -6,16 +6,15 @@ import {
   Clock,
   GraduationCap,
   Briefcase,
-  Users,
   Star,
   Lock,
-  Calendar,
   Award,
 } from 'lucide-react';
 import { LandingHeader } from '@/components/landing/LandingHeader';
 import { ReportPreview } from '@/components/landing/ReportPreview';
 import { LandingFaq } from '@/components/landing/LandingFaq';
 import { TakeFreeTestCta } from '@/components/landing/TakeFreeTestCta';
+import { HomePricingSection } from '@/components/landing/HomePricingSection';
 import { BrandLogo } from '@/components/common/BrandLogo';
 
 export default function LandingPage() {
@@ -488,113 +487,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* PRICING TEASER */}
-        <section id="pricing" className="py-20 bg-zinc-50/50 border-t border-zinc-200/80">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-2xl mx-auto space-y-3 mb-14">
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-                Transparent Pricing
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-zinc-950">
-                Start Free. Upgrade for Human Guidance.
-              </h2>
-              <p className="text-base text-zinc-600">
-                No hidden college commissions. No referral bias. 100% independent counselling.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-4xl mx-auto">
-              {/* Free Plan */}
-              <div className="rounded-3xl border border-zinc-200/90 bg-white p-8 flex flex-col justify-between shadow-xs">
-                <div>
-                  <h3 className="text-xl font-bold text-zinc-900">Free Assessment</h3>
-                  <p className="mt-1 text-xs text-zinc-600">Test your natural aptitude and interest profile.</p>
-
-                  <div className="mt-6 flex items-baseline gap-1">
-                    <span className="text-4xl font-extrabold text-zinc-950 font-mono">₹0</span>
-                    <span className="text-xs text-zinc-600">always free</span>
-                  </div>
-
-                  <ul className="mt-8 space-y-3 text-xs text-zinc-700">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Full 35-min psychometric & aptitude test
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> 3-Letter RIASEC Interest Code
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Aptitude sub-scores (Logical, Verbal, Spatial)
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> 7-day shareable report link for parents
-                    </li>
-                    <li className="flex items-center gap-2 text-zinc-400">
-                      <Lock className="h-4 w-4" /> Locked: Full career matches & Safe/Target/Reach colleges
-                    </li>
-                    <li className="flex items-center gap-2 text-zinc-400">
-                      <Lock className="h-4 w-4" /> Locked: 45-min consultant session & roadmap
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="mt-8 pt-6 border-t border-zinc-100">
-                  <TakeFreeTestCta variant="pricing" label="Take Free Test" />
-                </div>
-              </div>
-
-              {/* Paid Career Plan */}
-              <div className="relative rounded-3xl border-2 border-indigo-600 bg-white p-8 flex flex-col justify-between shadow-xl shadow-indigo-100">
-                <div className="absolute -top-3.5 right-6 rounded-full bg-orange-500 px-3.5 py-1 text-[11px] font-bold text-white shadow-xs">
-                  MOST POPULAR
-                </div>
-
-                <div>
-                  <h3 className="text-xl font-bold text-zinc-900">Career Plan</h3>
-                  <p className="mt-1 text-xs text-zinc-600">Complete report + 1-on-1 human consultant roadmap.</p>
-
-                  <div className="mt-6 flex items-baseline gap-1">
-                    <span className="text-4xl font-extrabold text-indigo-600 font-mono">₹1,499</span>
-                    <span className="text-xs text-zinc-600">one-time · incl. GST</span>
-                  </div>
-
-                  <ul className="mt-8 space-y-3 text-xs text-zinc-700">
-                    <li className="flex items-center gap-2 font-medium text-zinc-900">
-                      <CheckCircle2 className="h-4 w-4 text-indigo-600" /> Everything in Free, plus:
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-indigo-600" /> Full personality spectrums (5 dimensions, neutral scoring)
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-indigo-600" /> Top 6 career matches with detailed fit rationales
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-indigo-600" /> Safe, Target & Reach colleges filtered by your budget
-                    </li>
-                    <li className="flex items-center gap-2 font-semibold text-indigo-900 bg-indigo-50/70 p-2 rounded-xl">
-                      <Users className="h-4 w-4 text-indigo-600 shrink-0" /> 1-on-1 45-minute video session with verified consultant
-                    </li>
-                    <li className="flex items-center gap-2 font-semibold text-indigo-900 bg-indigo-50/70 p-2 rounded-xl">
-                      <Calendar className="h-4 w-4 text-indigo-600 shrink-0" /> Personalised published roadmap + 30 days chat
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="mt-8 pt-6 border-t border-zinc-100">
-                  <Link
-                    href="/onboarding/profile"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-all"
-                  >
-                    Unlock with Career Plan
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <p className="mt-2 text-center text-[11px] text-zinc-600">
-                    100% full refund if no session is held in 14 days.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* PRICING SECTION (Smart Adaptive for Visitor / Free / Paid User) */}
+        <HomePricingSection />
 
         {/* FOR PARENTS CREDIBILITY STRIP */}
         <section id="parents" className="py-20 bg-white border-t border-zinc-200/80">

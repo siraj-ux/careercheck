@@ -9,6 +9,8 @@ const envSchema = z.object({
     .default('true')
     .transform((val) => val === 'true'),
   APP_URL: z.string().url().default('http://localhost:3000'),
+  FAST2SMS_API_KEY: z.string().optional(),
+  FAST2SMS_OTP_ID: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

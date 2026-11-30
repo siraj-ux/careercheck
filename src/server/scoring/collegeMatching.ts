@@ -80,9 +80,17 @@ export function matchColleges(
       continue;
     }
 
-    // 3. Location preference check
+    // 3. Location preference check (supports regional aliases like Bangalore/Bengaluru, Kochi/Ernakulam, Calicut/Kozhikode)
     const collegeCityLower = col.city.toLowerCase();
-    const isPreferredCity = preferredCities.includes(collegeCityLower);
+    const isPreferredCity = preferredCities.some((pc) => {
+      if (pc === collegeCityLower) return true;
+      if ((pc === 'bangalore' || pc === 'bengaluru') && (collegeCityLower.includes('bangalore') || collegeCityLower.includes('bengaluru'))) return true;
+      if ((pc === 'kochi' || pc === 'cochin' || pc === 'ernakulam') && (collegeCityLower.includes('kochi') || collegeCityLower.includes('cochin') || collegeCityLower.includes('ernakulam'))) return true;
+      if ((pc === 'calicut' || pc === 'kozhikode') && (collegeCityLower.includes('calicut') || collegeCityLower.includes('kozhikode'))) return true;
+      if ((pc === 'trivandrum' || pc === 'thiruvananthapuram') && (collegeCityLower.includes('trivandrum') || collegeCityLower.includes('thiruvananthapuram'))) return true;
+      if ((pc === 'mysore' || pc === 'mysuru') && (collegeCityLower.includes('mysore') || collegeCityLower.includes('mysuru'))) return true;
+      return collegeCityLower.includes(pc) || pc.includes(collegeCityLower);
+    });
 
     // If student has preferred cities and not open to relocating, only include preferred cities
     if (preferredCities.length > 0 && !openToRelocate && !isPreferredCity) {

@@ -15,67 +15,76 @@ import {
 } from 'lucide-react';
 import { PRICING_PLANS, REFUND_POLICY } from '@/config/pricing';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { useRazorpay } from '@/hooks/useRazorpay';
 
 export default function PricingPage() {
   const router = useRouter();
+  const { initiatePayment, loading: rzpLoading, error: rzpError } = useRazorpay();
 
-  const [loading, setLoading] = useState(false);
+  const [internalLoading, setInternalLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [isPaid, setIsPaid] = useState(false);
+
+  React.useEffect(() => {
+    fetch('/api/auth/session')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.user?.plan === 'paid') {
+          setIsPaid(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const freePlan = PRICING_PLANS.free;
   const careerPlan = PRICING_PLANS.career_plan;
+  const loading = internalLoading || rzpLoading;
 
   const handleCheckout = async () => {
-    setLoading(true);
+    setInternalLoading(true);
     setErrorMessage(null);
 
     try {
-      // 1. Create order
-      const orderRes = await fetch('/api/payments/create-order', {
-        method: 'POST',
-      });
-
-      if (orderRes.status === 401) {
+      // 1. Verify user session
+      const sessionRes = await fetch('/api/auth/session');
+      const sessionData = await sessionRes.json();
+      if (!sessionData?.user) {
         router.push(`/auth?redirect=${encodeURIComponent('/pricing')}`);
         return;
       }
 
-      const orderData = await orderRes.json();
-      if (!orderRes.ok) {
-        throw new Error(orderData.error || 'Failed to create payment order');
-      }
+      setInternalLoading(false);
 
-      // 2. Razorpay test-mode simulation or script integration
-      // In development / test mode with mock key:
-      const simulatedPaymentId = `pay_test_${Math.random().toString(36).substring(2, 12)}`;
-      const simulatedSignature = 'mock_verified_signature';
-
-      // 3. Verify payment signature
-      const verifyRes = await fetch('/api/payments/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          razorpay_order_id: orderData.orderId,
-          razorpay_payment_id: simulatedPaymentId,
-          razorpay_signature: simulatedSignature,
-        }),
+      // 2. Open Razorpay checkout via multi-tenant backend (amount: 1499)
+      const result = await initiatePayment({
+        amount: 1499,
+        currency: 'INR',
+        productName: 'CareerChecks - Career Plan',
+        description: 'Complete Career Recommendations, College Shortlists & 1-on-1 Mentor Strategy Session',
+        prefill: {
+          name: sessionData.user.name || undefined,
+          contact: sessionData.user.phone || undefined,
+        },
+        notes: {
+          plan: 'career_plan',
+          userId: sessionData.user.id,
+        },
+        themeColor: '#4f46e5',
       });
 
-      const verifyData = await verifyRes.json();
-      if (!verifyRes.ok) {
-        throw new Error(verifyData.error || "Payment didn't go through. You haven't been charged.");
+      if (result.status === 'success') {
+        setPaymentSuccess(true);
+        setTimeout(() => {
+          router.push('/report');
+        }, 1500);
+      } else if (result.error && result.error !== 'Payment cancelled by user') {
+        setErrorMessage(result.error);
       }
-
-      setPaymentSuccess(true);
-      setTimeout(() => {
-        router.push('/report');
-      }, 1500);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Payment didn't go through. You haven't been charged.";
       setErrorMessage(msg);
-    } finally {
-      setLoading(false);
+      setInternalLoading(false);
     }
   };
 
@@ -114,13 +123,13 @@ export default function PricingPage() {
       </div>
 
       {/* Failure State Banner */}
-      {errorMessage && (
+      {(errorMessage || rzpError) && (
         <div className="mx-auto max-w-4xl px-4 sm:px-6 mb-6">
           <div className="rounded-2xl border border-red-200 bg-red-50 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-red-800">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
               <span>
-                <strong>Payment issue: </strong> {errorMessage}
+                <strong>Payment issue: </strong> {errorMessage || rzpError}
               </span>
             </div>
             <button
@@ -214,29 +223,60 @@ export default function PricingPage() {
           </div>
 
           <div className="space-y-2">
-            <button
-              type="button"
-              onClick={handleCheckout}
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>Processing secure test payment...</span>
-                </>
-              ) : (
-                <>
-                  <span>Unlock Career Plan · {careerPlan.priceFormatted}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
+            {isPaid ? (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-center">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                    <Check className="h-4 w-4 text-emerald-600" />
+                    <span>You already own Career Plan (Active)</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-700 mt-1">
+                    Your account has lifetime access to full career reports, college shortlists, and 1-on-1 counselor guidance.
+                  </p>
+                </div>
+                <div className="flex gap-2.5">
+                  <Link
+                    href="/dashboard"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-indigo-600 py-3 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition-all text-center"
+                  >
+                    <span>Dashboard</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link
+                    href="/report"
+                    className="flex-1 inline-flex items-center justify-center rounded-full border border-indigo-600 py-3 text-xs font-bold text-indigo-700 hover:bg-indigo-50 transition-all text-center"
+                  >
+                    <span>View Report</span>
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleCheckout}
+                  disabled={loading}
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-50"
+                >
+                  {loading ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      <span>Processing secure test payment...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Unlock Career Plan · {careerPlan.priceFormatted}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
 
-            <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-600 text-center">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Razorpay Test Mode · 14-day full refund guarantee</span>
-            </div>
+                <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-600 text-center">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Razorpay Test Mode · 14-day full refund guarantee</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

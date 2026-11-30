@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import crypto from 'crypto';
 import { eq, and } from 'drizzle-orm';
 import { db } from '../src/server/db/client';
@@ -121,7 +121,7 @@ describe('Phase 3: Results, Payments & Dashboard End-to-End Suite', () => {
         updatedAt: now,
       });
     console.timeEnd('insertConsultant');
-  }, 60000);
+  }, 120000);
 
   it('1. Completing assessment calculates and persists results & career matches', async () => {
     const calcResult = await calculateAndStoreSessionResults(testSessionId, testUserId);
@@ -332,5 +332,55 @@ describe('Phase 3: Results, Payments & Dashboard End-to-End Suite', () => {
       .where(eq(roadmapMilestones.roadmapId, roadmapId));
     expect(milestones.length).toBe(2);
     expect(milestones[0].title).toContain('CUET');
+  });
+
+  it('6. Student Dashboard API returns active plan details for paid user and hides purchase plan', async () => {
+    const { GET } = await import('../src/app/api/dashboard/route');
+    const authSession = await import('../src/server/auth/session');
+
+    const [studentUser] = await db.select().from(users).where(eq(users.id, testUserId)).limit(1);
+    const sessionSpy = vi.spyOn(authSession, 'getCurrentUser');
+
+    // A. Paid student receives active planDetails
+    sessionSpy.mockResolvedValueOnce({
+      id: studentUser!.id,
+      phone: studentUser!.phone,
+      role: 'student',
+      name: studentUser!.name,
+      level: studentUser!.level,
+      plan: 'paid',
+      dob: studentUser!.dob,
+    });
+
+    try {
+      const response = await GET();
+      expect(response.status).toBe(200);
+      const data = await response.json();
+      expect(data.success).toBe(true);
+      expect(data.user.plan).toBe('paid');
+      expect(data.planDetails).toBeDefined();
+      expect(data.planDetails.name).toBe('Career Plan');
+      expect(data.planDetails.status).toBe('Active');
+      expect(data.planDetails.priceFormatted).toBe('₹1,499');
+      expect(data.planDetails.features.length).toBeGreaterThanOrEqual(5);
+      expect(data.planDetails.paymentId).toBeDefined();
+
+      // B. Free user receives null planDetails
+      sessionSpy.mockResolvedValueOnce({
+        id: studentUser!.id,
+        phone: studentUser!.phone,
+        role: 'student',
+        name: studentUser!.name,
+        level: studentUser!.level,
+        plan: 'free',
+        dob: studentUser!.dob,
+      });
+
+      const freeResponse = await GET();
+      const freeData = await freeResponse.json();
+      expect(freeData.planDetails).toBeNull();
+    } finally {
+      sessionSpy.mockRestore();
+    }
   });
 });

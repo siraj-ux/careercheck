@@ -200,26 +200,34 @@ export async function seedDatabase() {
   ];
 
   if (existingQuestions.length > 0) {
-    console.log('✅ Question bank already seeded. Synchronizing simplified interest & personality question stems...');
-    for (const group of riasecItems) {
-      for (let i = 0; i < group.items.length; i++) {
-        const qId = `q-int-${group.letter.toLowerCase()}-${i + 1}`;
-        await db.update(questions).set({ stemText: group.items[i] }).where(eq(questions.id, qId));
+    // Only synchronize if question bank stems differ from latest simplified stems
+    const [sampleInt] = await db.select({ stemText: questions.stemText }).from(questions).where(eq(questions.id, 'q-int-r-1')).limit(1);
+    if (sampleInt?.stemText !== riasecItems[0].items[0]) {
+      console.log('✅ Synchronizing simplified interest question stems...');
+      for (const group of riasecItems) {
+        for (let i = 0; i < group.items.length; i++) {
+          const qId = `q-int-${group.letter.toLowerCase()}-${i + 1}`;
+          await db.update(questions).set({ stemText: group.items[i] }).where(eq(questions.id, qId));
+        }
       }
+      console.log('✅ Successfully updated all 60 interest question stems to simple English.');
     }
-    console.log('✅ Successfully updated all 60 interest question stems to simple English.');
 
-    for (let sIdx = 0; sIdx < personalitySpectrums.length; sIdx++) {
-      const spec = personalitySpectrums[sIdx];
-      for (let i = 0; i < spec.items.length; i++) {
-        const qId = `q-pers-s${sIdx + 1}-${i + 1}`;
-        await db.update(questions).set({
-          stemText: spec.items[i].text,
-          reverseScored: spec.items[i].rev,
-        }).where(eq(questions.id, qId));
+    const [samplePers] = await db.select({ stemText: questions.stemText }).from(questions).where(eq(questions.id, 'q-pers-s1-1')).limit(1);
+    if (samplePers?.stemText !== personalitySpectrums[0].items[0].text) {
+      console.log('✅ Synchronizing simplified personality question stems...');
+      for (let sIdx = 0; sIdx < personalitySpectrums.length; sIdx++) {
+        const spec = personalitySpectrums[sIdx];
+        for (let i = 0; i < spec.items.length; i++) {
+          const qId = `q-pers-s${sIdx + 1}-${i + 1}`;
+          await db.update(questions).set({
+            stemText: spec.items[i].text,
+            reverseScored: spec.items[i].rev,
+          }).where(eq(questions.id, qId));
+        }
       }
+      console.log('✅ Successfully updated all 40 personality/workstyle question stems to simple English.');
     }
-    console.log('✅ Successfully updated all 40 personality/workstyle question stems to simple English.');
   } else {
     const questionBatch: (typeof questions.$inferInsert)[] = [];
 
