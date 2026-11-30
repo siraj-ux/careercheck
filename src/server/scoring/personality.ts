@@ -9,6 +9,21 @@ export interface PersonalityInputItem {
 export type PersonalityScores = Record<SpectrumKey, number>;
 
 /**
+ * Normalizes spectrum key whether provided in display format ("Reserved to Outgoing")
+ * or programmatic snake_case ("reserved_outgoing").
+ */
+function normalizeSpectrumKey(raw: string): SpectrumKey | undefined {
+  if (!raw) return undefined;
+  const lower = raw.trim().toLowerCase().replace(/\s+to\s+/g, '_').replace(/\s+/g, '_');
+  if (lower === 'reserved_outgoing') return 'reserved_outgoing';
+  if (lower === 'spontaneous_organised' || lower === 'spontaneous_organized') return 'spontaneous_organised';
+  if (lower === 'practical_imaginative') return 'practical_imaginative';
+  if (lower === 'competitive_collaborative') return 'competitive_collaborative';
+  if (lower === 'calm_sensitive') return 'calm_sensitive';
+  return undefined;
+}
+
+/**
  * Pure scoring function for 5 Neutral Personality Spectrums
  * Handles reverse-scoring and normalizes each spectrum to 0-100.
  * 0 represents the left descriptor; 100 represents the right descriptor.
@@ -34,15 +49,16 @@ export function calculatePersonalityScores(
   };
 
   for (const item of items) {
-    if (spectrumSums[item.spectrum] !== undefined) {
+    const key = normalizeSpectrumKey(item.spectrum as string) || (item.spectrum as SpectrumKey);
+    if (spectrumSums[key] !== undefined) {
       let val = typeof item.answer === 'number' ? item.answer : parseInt(item.answer, 10);
       if (!isNaN(val)) {
         val = Math.max(1, Math.min(5, val));
         const isReversed = Boolean(item.reverseScored);
         const scoredVal = isReversed ? 6 - val : val;
 
-        spectrumSums[item.spectrum] += scoredVal;
-        spectrumCounts[item.spectrum] += 1;
+        spectrumSums[key] += scoredVal;
+        spectrumCounts[key] += 1;
       }
     }
   }

@@ -129,8 +129,78 @@ export async function seedDatabase() {
     },
   ];
 
+  // C. Personality & Workstyle (40 items across 5 neutral spectrums, 8 per spectrum)
+  // Simplified in clear, everyday English easily understandable for school and college students (grades 10-12 and UG)
+  const personalitySpectrums = [
+    {
+      spectrum: 'Reserved to Outgoing',
+      items: [
+        { text: 'I feel energized and happy when spending time in a lively group of people.', rev: 0 },
+        { text: 'I prefer quiet time by myself over going to crowded parties or events.', rev: 1 },
+        { text: 'I easily start conversations with new people or classmates I have not met before.', rev: 0 },
+        { text: 'Being in big social gatherings or large functions tires me out after a while.', rev: 1 },
+        { text: 'I enjoy speaking up and sharing my thoughts in group discussions.', rev: 0 },
+        { text: 'I like to think carefully about my ideas in private before speaking out loud.', rev: 1 },
+        { text: 'I make new friends quickly whenever I join a new class, club, or event.', rev: 0 },
+        { text: 'I prefer having a deep talk with one close friend rather than hanging out in a big crowd.', rev: 1 },
+      ],
+    },
+    {
+      spectrum: 'Spontaneous to Organised',
+      items: [
+        { text: 'I keep a clear daily timetable, to-do lists, and deadlines for my studies and tasks.', rev: 0 },
+        { text: 'I prefer deciding what to do in the moment rather than sticking to a fixed routine.', rev: 1 },
+        { text: 'I feel uneasy when project instructions or assignment deadlines are unclear.', rev: 0 },
+        { text: 'I easily adapt when plans change suddenly without feeling stressed.', rev: 1 },
+        { text: 'I keep my study desk, books, and computer folders neatly arranged.', rev: 0 },
+        { text: 'I enjoy figuring things out as I go along rather than having strict rules to follow.', rev: 1 },
+        { text: 'I finish my homework and assignments well before the final submission date.', rev: 0 },
+        { text: 'I study and work best when I have the freedom to choose my own schedule.', rev: 1 },
+      ],
+    },
+    {
+      spectrum: 'Practical to Imaginative',
+      items: [
+        { text: 'I love thinking about futuristic technology, space, and how the world might change.', rev: 0 },
+        { text: 'I prefer focusing on practical, real-world tasks that I can use right now.', rev: 1 },
+        { text: 'I enjoy questioning standard ways of doing things to invent new and fresh ideas.', rev: 0 },
+        { text: 'I value realistic and useful results more than theoretical ideas or daydreams.', rev: 1 },
+        { text: 'I often notice interesting patterns, deeper meanings, or creative ideas in everyday life.', rev: 0 },
+        { text: 'I prefer relying on proven facts and clear examples rather than guesswork.', rev: 1 },
+        { text: 'I enjoy imagining what life, careers, and cities will look like 10 to 20 years from now.', rev: 0 },
+        { text: 'I prefer clear, step-by-step tasks that produce visible, real-world results.', rev: 1 },
+      ],
+    },
+    {
+      spectrum: 'Competitive to Collaborative',
+      items: [
+        { text: 'I believe working together as a team always brings the best results.', rev: 0 },
+        { text: 'I feel very motivated when competing to score top ranks or win competitions.', rev: 1 },
+        { text: 'I value a friendly team environment where everyone shares credit for success.', rev: 0 },
+        { text: 'Having healthy competition with others pushes me to perform at my very best.', rev: 1 },
+        { text: 'I happily share my study notes, tips, and praise with my classmates.', rev: 0 },
+        { text: 'Winning first place and being recognized as the best is very important to me.', rev: 1 },
+        { text: 'I enjoy helping teammates who are struggling so that our whole group succeeds.', rev: 0 },
+        { text: 'I prefer working on my own and being graded purely on my individual performance.', rev: 1 },
+      ],
+    },
+    {
+      spectrum: 'Calm to Sensitive',
+      items: [
+        { text: 'I quickly sense when someone is upset, even from small changes in their voice or mood.', rev: 0 },
+        { text: 'I stay calm, peaceful, and clear-headed during stressful moments or exam pressure.', rev: 1 },
+        { text: 'When someone criticizes my work or speaks harshly, it tends to stay in my mind for days.', rev: 0 },
+        { text: 'I rarely waste energy worrying about things I cannot change.', rev: 1 },
+        { text: 'I am deeply touched when I hear emotional stories, sad news, or people\'s personal hardships.', rev: 0 },
+        { text: 'My mood stays steady, stable, and predictable throughout the day.', rev: 1 },
+        { text: 'I feel tense and nervous when parents, teachers, or friends have very high expectations of me.', rev: 0 },
+        { text: 'I recover and bounce back quickly after getting poor marks or facing unexpected bad news.', rev: 1 },
+      ],
+    },
+  ];
+
   if (existingQuestions.length > 0) {
-    console.log('✅ Question bank already seeded. Synchronizing simplified interest question stems...');
+    console.log('✅ Question bank already seeded. Synchronizing simplified interest & personality question stems...');
     for (const group of riasecItems) {
       for (let i = 0; i < group.items.length; i++) {
         const qId = `q-int-${group.letter.toLowerCase()}-${i + 1}`;
@@ -138,6 +208,18 @@ export async function seedDatabase() {
       }
     }
     console.log('✅ Successfully updated all 60 interest question stems to simple English.');
+
+    for (let sIdx = 0; sIdx < personalitySpectrums.length; sIdx++) {
+      const spec = personalitySpectrums[sIdx];
+      for (let i = 0; i < spec.items.length; i++) {
+        const qId = `q-pers-s${sIdx + 1}-${i + 1}`;
+        await db.update(questions).set({
+          stemText: spec.items[i].text,
+          reverseScored: spec.items[i].rev,
+        }).where(eq(questions.id, qId));
+      }
+    }
+    console.log('✅ Successfully updated all 40 personality/workstyle question stems to simple English.');
   } else {
     const questionBatch: (typeof questions.$inferInsert)[] = [];
 
@@ -429,81 +511,7 @@ export async function seedDatabase() {
     });
   }
 
-  // C. Personality (40 items across 5 spectrums, 8 per spectrum)
-  // Spectrums:
-  // 1. Reserved <-> Outgoing
-  // 2. Spontaneous <-> Organised
-  // 3. Practical <-> Imaginative
-  // 4. Competitive <-> Collaborative
-  // 5. Calm <-> Sensitive
-  const personalitySpectrums = [
-    {
-      spectrum: 'Reserved to Outgoing',
-      items: [
-        { text: 'I feel recharged after engaging with a bustling group of people.', rev: 0 },
-        { text: 'I prefer solitary quiet time over attending loud gatherings.', rev: 1 },
-        { text: 'I start conversations easily with unfamiliar strangers.', rev: 0 },
-        { text: 'I find large networking mixers exhausting after an hour.', rev: 1 },
-        { text: 'I enjoy being the focus of active attention in group discussions.', rev: 0 },
-        { text: 'I think deeply through my ideas privately before speaking.', rev: 1 },
-        { text: 'I make new friends quickly in social settings.', rev: 0 },
-        { text: 'I prefer one-on-one deep chats over group hangouts.', rev: 1 },
-      ],
-    },
-    {
-      spectrum: 'Spontaneous to Organised',
-      items: [
-        { text: 'I keep structured calendars, lists, and clear deadlines for tasks.', rev: 0 },
-        { text: 'I prefer deciding what to do in the moment rather than following a plan.', rev: 1 },
-        { text: 'I feel uncomfortable when project milestones are left vague.', rev: 0 },
-        { text: 'I adapt spontaneously to unexpected twists without stress.', rev: 1 },
-        { text: 'I systematically organize files, desk spaces, and digital notes.', rev: 0 },
-        { text: 'I enjoy improvising solutions under ambiguous guidelines.', rev: 1 },
-        { text: 'I finish assignments well ahead of deadlines.', rev: 0 },
-        { text: 'I thrive best when allowed complete schedule flexibility.', rev: 1 },
-      ],
-    },
-    {
-      spectrum: 'Practical to Imaginative',
-      items: [
-        { text: 'I am captivated by futuristic concepts and abstract thought experiments.', rev: 0 },
-        { text: 'I prefer focusing on proven, hands-on, realistic applications.', rev: 1 },
-        { text: 'I enjoy questioning foundational dogmas to invent new frameworks.', rev: 0 },
-        { text: 'I prioritize practical immediate utility over philosophical wonder.', rev: 1 },
-        { text: 'I see hidden patterns and symbolic metaphors in ordinary things.', rev: 0 },
-        { text: 'I value concrete facts and reliable empirical benchmarks.', rev: 1 },
-        { text: 'I like brainstorming speculative scenarios for the next decade.', rev: 0 },
-        { text: 'I prefer straightforward procedural work that yields measurable results.', rev: 1 },
-      ],
-    },
-    {
-      spectrum: 'Competitive to Collaborative',
-      items: [
-        { text: 'I believe group synergy and consensus deliver the finest outcomes.', rev: 0 },
-        { text: 'I am strongly energized by outperforming competitors and ranking top.', rev: 1 },
-        { text: 'I prioritize team harmony and mutual credit over solo glory.', rev: 0 },
-        { text: 'I enjoy rivalries that push individual performance to maximum heights.', rev: 1 },
-        { text: 'I readily share resources and praise with peers.', rev: 0 },
-        { text: 'Winning and being acknowledged as the best matters greatly to me.', rev: 1 },
-        { text: 'I enjoy supporting team members so everyone crosses the finish line.', rev: 0 },
-        { text: 'I prefer individual recognition based strictly on merit.', rev: 1 },
-      ],
-    },
-    {
-      spectrum: 'Calm to Sensitive',
-      items: [
-        { text: 'I react strongly to emotional cues and changes in interpersonal tone.', rev: 0 },
-        { text: 'I remain remarkably steady and unruffled during tense crises.', rev: 1 },
-        { text: 'Feedback or criticism can linger in my mind for several days.', rev: 0 },
-        { text: 'I rarely worry about things beyond my direct locus of control.', rev: 1 },
-        { text: 'I am deeply moved by moving music, stories, or others\' hardships.', rev: 0 },
-        { text: 'My mood remains even and predictable day to day.', rev: 1 },
-        { text: 'I feel pressure keenly when expectations are high.', rev: 0 },
-        { text: 'I bounce back quickly from unexpected setbacks or bad news.', rev: 1 },
-      ],
-    },
-  ];
-
+  // C. Personality & Workstyle items are populated into questionBatch:
   for (let sIdx = 0; sIdx < personalitySpectrums.length; sIdx++) {
     const spec = personalitySpectrums[sIdx];
     for (let i = 0; i < spec.items.length; i++) {
