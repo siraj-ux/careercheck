@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowRight,
   ShieldCheck,
@@ -586,30 +587,50 @@ export default function LandingPage() {
 
       {/* FOOTER */}
       <footer className="border-t border-zinc-200 bg-white py-12 text-xs text-zinc-600">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <BrandLogo size="sm" href="/" />
-            <span className="text-zinc-300">|</span>
-            <span className="text-zinc-500 font-medium">www.careerchecks.com</span>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-3">
+              <BrandLogo size="sm" href="/" />
+              <span className="text-zinc-300">|</span>
+              <span className="text-zinc-500 font-medium">www.careerchecks.com</span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-6">
+              <Link href="/onboarding/profile" className="hover:text-indigo-600 transition-colors">
+                Student Assessment
+              </Link>
+              <a href="#paths" className="hover:text-indigo-600 transition-colors">
+                UG / PG Tracks
+              </a>
+              <a href="#parents" className="hover:text-indigo-600 transition-colors">
+                Parents Strip
+              </a>
+              <a href="#faq" className="hover:text-indigo-600 transition-colors">
+                FAQ
+              </a>
+            </div>
+
+            <div className="text-zinc-600">
+              © 2026 CareerChecks. We never sell student data.
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6">
-            <Link href="/onboarding/profile" className="hover:text-indigo-600 transition-colors">
-              Student Assessment
-            </Link>
-            <a href="#paths" className="hover:text-indigo-600 transition-colors">
-              UG / PG Tracks
-            </a>
-            <a href="#parents" className="hover:text-indigo-600 transition-colors">
-              Parents Strip
-            </a>
-            <a href="#faq" className="hover:text-indigo-600 transition-colors">
-              FAQ
-            </a>
-          </div>
-
-          <div className="text-zinc-600">
-            © 2026 CareerChecks. We never sell student data.
+          <div className="pt-6 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-4 text-zinc-500 text-[11px]">
+            <div className="flex items-center gap-2.5">
+              <span>Platform & Payments powered by</span>
+              <Image
+                src="/adx-logo.png"
+                alt="ADX - AI Precision. Human Strategy."
+                width={105}
+                height={26}
+                className="h-6 w-auto object-contain opacity-90 hover:opacity-100 transition-opacity"
+              />
+            </div>
+            <div className="flex items-center gap-3 text-zinc-400">
+              <span>AI Precision · Human Strategy</span>
+              <span>·</span>
+              <span>Razorpay Verified Merchant</span>
+            </div>
           </div>
         </div>
       </footer>

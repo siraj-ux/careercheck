@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Check,
   X,
@@ -34,7 +35,7 @@ export default function PricingPage() {
           setIsPaid(true);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const freePlan = PRICING_PLANS.free;
@@ -302,6 +303,32 @@ export default function PricingPage() {
           ))}
         </div>
       </div>
+
+      {/* FOOTER */}
+      <footer className="mt-20 border-t border-zinc-200 bg-white py-10 text-xs text-zinc-600">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <BrandLogo size="sm" href="/" />
+            <span className="text-zinc-300">|</span>
+            <span className="text-zinc-500 font-medium">www.careerchecks.com</span>
+          </div>
+
+          <div className="flex items-center gap-2.5 text-zinc-500 text-[11px]">
+            <span>Platform & Payments powered by</span>
+            <Image
+              src="/adx-logo.png"
+              alt="ADX - AI Precision. Human Strategy."
+              width={100}
+              height={25}
+              className="h-5 w-auto object-contain opacity-90 hover:opacity-100 transition-opacity"
+            />
+          </div>
+
+          <div className="text-zinc-500 text-[11px]">
+            © 2026 CareerChecks. Razorpay Verified Merchant.
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
