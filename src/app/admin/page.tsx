@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   TrendingUp,
-  CheckCircle2,
   HelpCircle,
   Building,
   UserCheck,
@@ -12,16 +11,19 @@ import {
   X,
   AlertCircle,
   LogOut,
-  Sparkles,
   Pencil,
   Trash2,
   GraduationCap,
   Search,
   Plus,
+  Users,
 } from 'lucide-react';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { AdminStudentsTab } from '@/components/admin/AdminStudentsTab';
+import { AdminConsultantsTab } from '@/components/admin/AdminConsultantsTab';
+import { AdminAssignmentQueue } from '@/components/admin/AdminAssignmentQueue';
 
 interface FunnelData {
   signups: number;
@@ -33,29 +35,6 @@ interface FunnelData {
     testToPaidPct: number;
     paidToSessionPct: number;
   };
-}
-
-interface QueueItem {
-  studentId: string;
-  name: string;
-  phone: string;
-  level: string;
-  stream: string | null;
-  interests: string[];
-  preferredCities: string[];
-  topSuggestion: {
-    consultantId: string;
-    consultantName: string;
-    consultantTitle: string;
-    rating: number;
-    activeStudents: number;
-    matchPercent: number;
-  } | null;
-  allConsultantOptions: {
-    consultantId: string;
-    consultantName: string;
-    matchPercent: number;
-  }[];
 }
 
 interface QuestionSummary {
@@ -122,17 +101,16 @@ export default function AdminConsolePage() {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'questions' | 'colleges' | 'courses' | 'consultants' | 'audit'
+    'overview' | 'students' | 'questions' | 'colleges' | 'courses' | 'consultants' | 'audit'
   >('overview');
+  const [studentsTotalCount, setStudentsTotalCount] = useState<number | null>(null);
+  const [consultantsTotalCount, setConsultantsTotalCount] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Data states
   const [funnel, setFunnel] = useState<FunnelData | null>(null);
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [selectedConsultants, setSelectedConsultants] = useState<Record<string, string>>({});
-  const [assigningStudentId, setAssigningStudentId] = useState<string | null>(null);
 
   // Question bank state
   const [questionBank, setQuestionBank] = useState<QuestionSummary | null>(null);
@@ -201,21 +179,7 @@ export default function AdminConsolePage() {
         const funnelJson = await funnelRes.json();
         if (funnelJson.success && !isCancelled) setFunnel(funnelJson);
 
-        // 2. Assignment Queue
-        const assignRes = await fetch('/api/admin/assignments');
-        const assignJson = await assignRes.json();
-        if (assignJson.success && !isCancelled) {
-          setQueue(assignJson.queue || []);
-          const initialMap: Record<string, string> = {};
-          for (const item of assignJson.queue || []) {
-            if (item.topSuggestion) {
-              initialMap[item.studentId] = item.topSuggestion.consultantId;
-            }
-          }
-          setSelectedConsultants(initialMap);
-        }
-
-        // 3. Question Bank
+        // 2. Question Bank
         const qRes = await fetch('/api/admin/questions');
         const qJson = await qRes.json();
         if (qJson.success && !isCancelled) setQuestionBank(qJson);
@@ -256,27 +220,6 @@ export default function AdminConsolePage() {
     };
   }, [router, refreshTrigger]);
 
-  // Handle Assigning Consultant
-  const handleAssign = async (studentId: string) => {
-    const consultantId = selectedConsultants[studentId];
-    if (!consultantId) return;
-
-    setAssigningStudentId(studentId);
-    try {
-      const res = await fetch('/api/admin/assignments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentId, consultantId }),
-      });
-      if (res.ok) {
-        setQueue((prev) => prev.filter((item) => item.studentId !== studentId));
-        setRefreshTrigger((prev) => prev + 1);
-      }
-    } finally {
-      setAssigningStudentId(null);
-    }
-  };
-
   // Handle Question Status Toggle
   const handleToggleQuestion = async (questionId: string, currentStatus: 'live' | 'draft') => {
     const nextStatus = currentStatus === 'live' ? 'draft' : 'live';
@@ -301,24 +244,6 @@ export default function AdminConsolePage() {
       }
     } finally {
       setTogglingQId(null);
-    }
-  };
-
-  // Handle Consultant Active Toggle
-  const handleToggleConsultant = async (consultantId: string, currentActive: boolean) => {
-    try {
-      const res = await fetch('/api/admin/consultants', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ consultantId, isActive: !currentActive }),
-      });
-      if (res.ok) {
-        setConsultantsList((prev) =>
-          prev.map((c) => (c.id === consultantId ? { ...c, isActive: !currentActive } : c))
-        );
-      }
-    } catch {
-      // Ignore error
     }
   };
 
@@ -650,10 +575,19 @@ export default function AdminConsolePage() {
           <div className="mx-auto flex max-w-7xl gap-2 px-4 sm:px-6 overflow-x-auto py-2">
             {[
               { id: 'overview' as const, label: 'Funnel & Queue', icon: TrendingUp },
+              {
+                id: 'students' as const,
+                label: `Students (${studentsTotalCount ?? funnel?.signups ?? 0})`,
+                icon: Users,
+              },
               { id: 'questions' as const, label: 'Question Bank', icon: HelpCircle },
               { id: 'colleges' as const, label: `Colleges (${collegesList.length})`, icon: Building },
               { id: 'courses' as const, label: `Courses (${coursesList.length})`, icon: GraduationCap },
-              { id: 'consultants' as const, label: 'Consultants', icon: UserCheck },
+              {
+                id: 'consultants' as const,
+                label: `Consultants (${consultantsTotalCount ?? consultantsList.length})`,
+                icon: UserCheck,
+              },
               { id: 'audit' as const, label: 'Audit Trail', icon: ShieldAlert },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -726,118 +660,26 @@ export default function AdminConsolePage() {
               </div>
             )}
 
-            {/* Assignment Queue */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-zinc-950">
-                    Student Mentor Assignment Queue ({queue.length})
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    Paid students awaiting dedicated consultant assignment. Powered by 4-vector matching.
-                  </p>
-                </div>
-              </div>
-
-              {queue.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-zinc-300 bg-white p-12 text-center">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-zinc-700">No students waiting in assignment queue.</p>
-                  <p className="text-[11px] text-zinc-400 mt-1">All paid students currently have mentors assigned.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {queue.map((item) => (
-                    <div
-                      key={item.studentId}
-                      className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-xs flex flex-col justify-between space-y-4"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h3 className="text-sm font-bold text-zinc-950">{item.name}</h3>
-                            <p className="text-xs text-zinc-500 font-mono">{item.phone}</p>
-                          </div>
-                          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700 uppercase">
-                            {item.level}
-                          </span>
-                        </div>
-
-                        {item.interests.length > 0 && (
-                          <div className="space-y-1">
-                            <span className="text-[10px] text-zinc-400 uppercase font-semibold">Interests</span>
-                            <div className="flex flex-wrap gap-1">
-                              {item.interests.slice(0, 3).map((int, i) => (
-                                <span
-                                  key={i}
-                                  className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] text-zinc-700 font-medium"
-                                >
-                                  {int}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {item.topSuggestion && (
-                          <div className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-3 text-xs space-y-1">
-                            <div className="flex items-center justify-between text-indigo-900 font-semibold">
-                              <span className="flex items-center gap-1">
-                                <Sparkles className="h-3 w-3 text-indigo-600" />
-                                Smart Suggestion
-                              </span>
-                              <span className="font-mono text-indigo-700 font-bold">
-                                {item.topSuggestion.matchPercent}% Match
-                              </span>
-                            </div>
-                            <p className="text-zinc-700 text-xs font-bold">{item.topSuggestion.consultantName}</p>
-                            <p className="text-[11px] text-zinc-500">
-                              Active students: {item.topSuggestion.activeStudents} · Rating: {item.topSuggestion.rating} ★
-                            </p>
-                          </div>
-                        )}
-
-                        <div className="space-y-1 pt-1">
-                          <label className="text-[10px] text-zinc-400 font-semibold uppercase">
-                            Assign Consultant
-                          </label>
-                          <select
-                            value={selectedConsultants[item.studentId] || ''}
-                            onChange={(e) =>
-                              setSelectedConsultants((prev) => ({
-                                ...prev,
-                                [item.studentId]: e.target.value,
-                              }))
-                            }
-                            className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-800"
-                          >
-                            {item.allConsultantOptions.map((opt) => (
-                              <option key={opt.consultantId} value={opt.consultantId}>
-                                {opt.consultantName} ({opt.matchPercent}% match)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleAssign(item.studentId)}
-                        disabled={assigningStudentId === item.studentId}
-                        className="w-full rounded-full bg-indigo-600 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 transition-all"
-                      >
-                        {assigningStudentId === item.studentId ? 'Assigning...' : 'Confirm Assignment'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Assignment Queue (Table with Filters & Pagination) */}
+            <AdminAssignmentQueue
+              onAssigned={() => setRefreshTrigger((prev) => prev + 1)}
+              refreshTrigger={refreshTrigger}
+            />
           </div>
         )}
 
         {/* ========================================================
-            TAB 2: QUESTION BANK
+            TAB 2: STUDENTS DIRECTORY (PAGINATED)
+           ======================================================== */}
+        {activeTab === 'students' && (
+          <AdminStudentsTab
+            onStudentAssigned={() => setRefreshTrigger((prev) => prev + 1)}
+            onTotalCountChange={setStudentsTotalCount}
+          />
+        )}
+
+        {/* ========================================================
+            TAB 3: QUESTION BANK
            ======================================================== */}
         {activeTab === 'questions' && (
           <div className="space-y-6 animate-in fade-in">
@@ -1575,70 +1417,13 @@ export default function AdminConsolePage() {
         )}
 
         {/* ========================================================
-            TAB 5: CONSULTANTS DIRECTORY
+            TAB 5: CONSULTANTS DIRECTORY (ADD / EDIT / SOFT DELETE)
            ======================================================== */}
         {activeTab === 'consultants' && (
-          <div className="space-y-6 animate-in fade-in">
-            <div>
-              <h2 className="text-lg font-bold text-zinc-950">Consultants Directory ({consultantsList.length})</h2>
-              <p className="text-xs text-zinc-500">Manage mentor credentials, specialisations, and availability status.</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {consultantsList.map((c) => (
-                <div
-                  key={c.id}
-                  className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="text-base font-bold text-zinc-950">{c.name || 'Consultant'}</h3>
-                      <p className="text-xs text-zinc-500">{c.title}</p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleConsultant(c.id, c.isActive)}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${
-                        c.isActive
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-zinc-100 text-zinc-500'
-                      }`}
-                    >
-                      {c.isActive ? 'Active' : 'Inactive'}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-4 text-xs font-semibold text-zinc-700">
-                    <div>Rating: <span className="font-mono text-amber-600 font-bold">{c.rating} ★</span></div>
-                    <div>Students: <span className="font-mono font-bold">{c.studentCount}</span></div>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs">
-                    <div className="text-zinc-500">Specialisations:</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {c.specialisations.map((spec, i) => (
-                        <span key={i} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                          {spec}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs">
-                    <div className="text-zinc-500">Languages:</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {c.languages.map((l, i) => (
-                        <span key={i} className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-700">
-                          {l}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <AdminConsultantsTab
+            onConsultantsChanged={() => setRefreshTrigger((prev) => prev + 1)}
+            onCountChange={setConsultantsTotalCount}
+          />
         )}
 
         {/* ========================================================

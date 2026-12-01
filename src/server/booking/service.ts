@@ -132,7 +132,7 @@ export class BookingService {
     if (!student) throw new Error('Student user not found');
 
     const [consultant] = await db.select().from(consultants).where(eq(consultants.id, consultantId)).limit(1);
-    if (!consultant) throw new Error('Consultant not found');
+    if (!consultant || consultant.deletedAt !== null) throw new Error('Consultant not found');
 
     // Check collision
     const [collision] = await db

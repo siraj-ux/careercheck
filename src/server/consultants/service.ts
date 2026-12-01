@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { eq, and, desc, asc } from 'drizzle-orm';
+import { eq, and, desc, asc, isNull } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import { users, studentProfiles } from '@/server/db/schema/users';
 import { consultants, sessions, notes } from '@/server/db/schema/consultants';
@@ -30,7 +30,7 @@ export async function assertConsultantAccessToStudent(
   const [consultant] = await db
     .select()
     .from(consultants)
-    .where(eq(consultants.userId, consultantUserId))
+    .where(and(eq(consultants.userId, consultantUserId), isNull(consultants.deletedAt)))
     .limit(1);
 
   if (!consultant) {
@@ -76,7 +76,11 @@ export class ConsultantService {
    * Fetches consultant record by User ID.
    */
   static async getConsultantByUserId(userId: string) {
-    const [c] = await db.select().from(consultants).where(eq(consultants.userId, userId)).limit(1);
+    const [c] = await db
+      .select()
+      .from(consultants)
+      .where(and(eq(consultants.userId, userId), isNull(consultants.deletedAt)))
+      .limit(1);
     return c || null;
   }
 

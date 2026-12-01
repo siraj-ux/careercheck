@@ -197,36 +197,12 @@ export interface ReportPayload {
 }
 
 /**
- * Retrieves report data with strict server-side gating.
- * Free users NEVER receive locked sections (careers, personality, colleges) over the wire.
+ * Builds the full unlocked report payload from a persisted result record.
  */
-export async function getReportDataForUser(
-  userId: string,
-  sessionId?: string | null
-): Promise<ReportPayload | null> {
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!user) return null;
-
-  // Find result: either specified session or user's most recent result
-  let [resultRecord] = sessionId
-    ? await db.select().from(results).where(and(eq(results.sessionId, sessionId), eq(results.userId, userId))).limit(1)
-    : await db.select().from(results).where(eq(results.userId, userId)).orderBy(desc(results.createdAt)).limit(1);
-
-  // If no result yet, but session exists, try calculating
-  if (!resultRecord) {
-    const [targetSession] = sessionId
-      ? await db.select().from(testSessions).where(and(eq(testSessions.id, sessionId), eq(testSessions.userId, userId))).limit(1)
-      : await db.select().from(testSessions).where(eq(testSessions.userId, userId)).orderBy(desc(testSessions.updatedAt)).limit(1);
-
-    if (targetSession) {
-      await calculateAndStoreSessionResults(targetSession.id, userId);
-      const [calculated] = await db.select().from(results).where(eq(results.sessionId, targetSession.id)).limit(1);
-      resultRecord = calculated;
-    }
-  }
-
-  if (!resultRecord) return null;
-
+async function buildFullReportPayload(
+  user: typeof users.$inferSelect,
+  resultRecord: typeof results.$inferSelect
+): Promise<ReportPayload> {
   const radarScores = JSON.parse(resultRecord.radarScoresJson);
   const aptitudeScores = JSON.parse(resultRecord.aptitudeScoresJson);
   const riasec = calculateRiasecScores(
@@ -236,34 +212,6 @@ export async function getReportDataForUser(
     }))
   );
 
-  const isPaid = user.plan === 'paid';
-
-  // If user is FREE: Return ONLY free sections.
-  if (!isPaid) {
-    return {
-      plan: 'free',
-      isLocked: true,
-      sessionId: resultRecord.sessionId,
-      resultId: resultRecord.id,
-      createdAt: resultRecord.createdAt,
-      riasecCode: resultRecord.riasecCode,
-      headlineInsight: riasec.headlineInsight,
-      radarScores,
-      aptitudeScores: {
-        logical: aptitudeScores.logical,
-        verbal: aptitudeScores.verbal,
-        spatial: aptitudeScores.spatial,
-        overall: aptitudeScores.overall,
-      },
-      personalitySpectrums: null, // Gated
-      topValues: null, // Gated
-      careers: null, // Gated
-      courses: null, // Gated
-      colleges: null, // Gated
-    };
-  }
-
-  // If user is PAID: Return full report including personality, careers, and colleges
   const storedMatches = await db
     .select()
     .from(careerMatches)
@@ -285,7 +233,7 @@ export async function getReportDataForUser(
   }));
 
   // 1. Fetch student profile and courses strictly from database 'courses' table
-  const [profile] = await db.select().from(studentProfiles).where(eq(studentProfiles.userId, userId)).limit(1);
+  const [profile] = await db.select().from(studentProfiles).where(eq(studentProfiles.userId, user.id)).limit(1);
   const allCourses = await db.select().from(courses);
 
   let studentInterests: string[] = [];
@@ -339,7 +287,7 @@ export async function getReportDataForUser(
   });
 
   return {
-    plan: 'paid',
+    plan: user.plan as 'free' | 'paid',
     isLocked: false,
     sessionId: resultRecord.sessionId,
     resultId: resultRecord.id,
@@ -359,4 +307,94 @@ export async function getReportDataForUser(
     courses: courseMatches,
     colleges: collegeMatches,
   };
+}
+
+/**
+ * Retrieves full report data for an authorized admin if a completed result exists.
+ * Never triggers scoring on incomplete/stopped sessions.
+ */
+export async function getFullReportForAdmin(userId: string): Promise<ReportPayload | null> {
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!user) return null;
+
+  const [resultRecord] = await db
+    .select()
+    .from(results)
+    .where(eq(results.userId, userId))
+    .orderBy(desc(results.createdAt))
+    .limit(1);
+
+  if (!resultRecord) return null;
+  return buildFullReportPayload(user, resultRecord);
+}
+
+/**
+ * Retrieves report data with strict server-side gating.
+ * Free users NEVER receive locked sections (careers, personality, colleges) over the wire.
+ */
+export async function getReportDataForUser(
+  userId: string,
+  sessionId?: string | null
+): Promise<ReportPayload | null> {
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!user) return null;
+
+  // Find result: either specified session or user's most recent result
+  let [resultRecord] = sessionId
+    ? await db.select().from(results).where(and(eq(results.sessionId, sessionId), eq(results.userId, userId))).limit(1)
+    : await db.select().from(results).where(eq(results.userId, userId)).orderBy(desc(results.createdAt)).limit(1);
+
+  // If no result yet, but session exists, try calculating
+  if (!resultRecord) {
+    const [targetSession] = sessionId
+      ? await db.select().from(testSessions).where(and(eq(testSessions.id, sessionId), eq(testSessions.userId, userId))).limit(1)
+      : await db.select().from(testSessions).where(eq(testSessions.userId, userId)).orderBy(desc(testSessions.updatedAt)).limit(1);
+
+    if (targetSession) {
+      await calculateAndStoreSessionResults(targetSession.id, userId);
+      const [calculated] = await db.select().from(results).where(eq(results.sessionId, targetSession.id)).limit(1);
+      resultRecord = calculated;
+    }
+  }
+
+  if (!resultRecord) return null;
+
+  const isPaid = user.plan === 'paid';
+
+  // If user is FREE: Return ONLY free sections.
+  if (!isPaid) {
+    const radarScores = JSON.parse(resultRecord.radarScoresJson);
+    const aptitudeScores = JSON.parse(resultRecord.aptitudeScoresJson);
+    const riasec = calculateRiasecScores(
+      Object.entries(radarScores).map(([letter, score]) => ({
+        riasecLetter: letter as RiasecLetter,
+        answer: Math.round(((score as number) / 100) * 4 + 1),
+      }))
+    );
+
+    return {
+      plan: 'free',
+      isLocked: true,
+      sessionId: resultRecord.sessionId,
+      resultId: resultRecord.id,
+      createdAt: resultRecord.createdAt,
+      riasecCode: resultRecord.riasecCode,
+      headlineInsight: riasec.headlineInsight,
+      radarScores,
+      aptitudeScores: {
+        logical: aptitudeScores.logical,
+        verbal: aptitudeScores.verbal,
+        spatial: aptitudeScores.spatial,
+        overall: aptitudeScores.overall,
+      },
+      personalitySpectrums: null, // Gated
+      topValues: null, // Gated
+      careers: null, // Gated
+      courses: null, // Gated
+      colleges: null, // Gated
+    };
+  }
+
+  // If user is PAID: Return full report including personality, careers, and colleges
+  return buildFullReportPayload(user, resultRecord);
 }

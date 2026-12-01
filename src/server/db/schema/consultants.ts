@@ -17,12 +17,14 @@ export const consultants = pgTable(
     rating: real('rating').notNull().default(5.0),
     studentCount: integer('student_count').notNull().default(0),
     isActive: integer('is_active').notNull().default(1), // 0 or 1
+    deletedAt: text('deleted_at'), // Soft-delete ISO timestamp; null = active record
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
     index('consultants_user_idx').on(table.userId),
     index('consultants_active_idx').on(table.isActive),
+    index('consultants_deleted_idx').on(table.deletedAt),
   ]
 );
 
