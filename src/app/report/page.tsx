@@ -21,6 +21,9 @@ import { ConsultantCollegeNotice } from '@/components/report/ConsultantCollegeNo
 import { UnlockCard } from '@/components/report/UnlockCard';
 import { ShareParentModal } from '@/components/report/ShareParentModal';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { LanguageDropdown } from '@/components/common/LanguageDropdown';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS, getLocalizedHeadlineInsight } from '@/lib/i18n/ui';
 import { ReportPayload } from '@/server/scoring/service';
 import { RiasecLetter } from '@/config/scoring';
 import { FEATURES } from '@/config/features';
@@ -29,6 +32,8 @@ function ReportContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('sessionId');
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].report;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +114,7 @@ function ReportContent() {
       <div className="flex min-h-screen items-center justify-center bg-zinc-50/70 p-4">
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-          <p className="text-xs font-semibold text-zinc-600">Generating your assessment report...</p>
+          <p className="text-xs font-semibold text-zinc-600">{t.loadingReport}</p>
         </div>
       </div>
     );
@@ -122,9 +127,9 @@ function ReportContent() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
             <AlertTriangle className="h-6 w-6" />
           </div>
-          <h2 className="text-lg font-bold text-zinc-950">Report Not Available</h2>
+          <h2 className="text-lg font-bold text-zinc-950">{t.notAvailableTitle}</h2>
           <p className="text-xs text-zinc-600 leading-relaxed">
-            {error || 'No assessment results were found for this account. You may need to complete the test first.'}
+            {error || t.notAvailableDesc}
           </p>
           <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button
@@ -133,13 +138,13 @@ function ReportContent() {
               className="inline-flex items-center justify-center gap-2 rounded-full border border-zinc-300 px-5 py-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry</span>
+              <span>{t.retry}</span>
             </button>
             <Link
               href="/dashboard"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
             >
-              <span>Go to Dashboard</span>
+              <span>{t.goToDashboard}</span>
             </Link>
           </div>
         </div>
@@ -149,17 +154,18 @@ function ReportContent() {
 
   const isPaid = reportData.plan === 'paid';
   const topLetters = reportData.riasecCode.split('') as RiasecLetter[];
+  const localizedHeadline = getLocalizedHeadlineInsight(topLetters, language, reportData.headlineInsight);
 
   const navAnchors = [
-    { id: 'interests', label: 'Interests (RIASEC)', locked: false },
-    { id: 'aptitude', label: 'Aptitude Sub-Scores', locked: false },
-    { id: 'personality', label: 'Personality Spectrums', locked: !isPaid },
-    { id: 'courses', label: 'Suggested Courses', locked: !isPaid },
+    { id: 'interests', label: t.anchors.interests, locked: false },
+    { id: 'aptitude', label: t.anchors.aptitude, locked: false },
+    { id: 'personality', label: t.anchors.personality, locked: !isPaid },
+    { id: 'courses', label: t.anchors.courses, locked: !isPaid },
     {
       id: 'colleges',
       label: FEATURES.SHOW_COLLEGES_ON_REPORT
-        ? 'Colleges (Safe/Target/Reach)'
-        : 'Colleges (Consultant Curated)',
+        ? t.anchors.collegesFull
+        : t.anchors.collegesCurated,
       locked: !isPaid,
     },
   ];
@@ -181,30 +187,32 @@ function ReportContent() {
             <BrandLogo href="/" size="sm" />
             <span className="text-zinc-300">/</span>
             <span className="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2 py-0.5 rounded-full">
-              Assessment Report
+              {t.assessmentReportBadge}
             </span>
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isPaid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
               }`}>
-              {isPaid ? 'Career Plan ✓' : 'Free Discovery'}
+              {isPaid ? t.careerPlanBadge : t.freeDiscoveryBadge}
             </span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <LanguageDropdown />
+
             <button
               type="button"
               onClick={() => setIsShareModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 active:scale-95 transition-all"
             >
               <Share2 className="h-3.5 w-3.5 text-indigo-600" />
-              <span className="hidden sm:inline">Share with parent</span>
-              <span className="sm:hidden">Share</span>
+              <span className="hidden sm:inline">{t.shareWithParent}</span>
+              <span className="sm:hidden">{t.shareShort}</span>
             </button>
 
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95 transition-all"
             >
-              <span>Dashboard</span>
+              <span>{t.dashboard}</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -220,23 +228,23 @@ function ReportContent() {
             <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 sm:p-7 shadow-xs space-y-5">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
-                  Assessment Summary
+                  {t.assessmentSummary}
                 </div>
                 <h1 className="text-xl sm:text-2xl font-extrabold text-zinc-950 mt-1">
-                  {studentName}&apos;s Profile
+                  {t.profileTitle(studentName)}
                 </h1>
               </div>
 
               {/* Interest Code Badge */}
               <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-indigo-900">Dominant Holland Code</span>
+                  <span className="text-[11px] font-semibold text-indigo-900">{t.dominantHollandCode}</span>
                   <span className="font-mono text-2xl font-black text-indigo-700 tracking-wider">
                     {reportData.riasecCode}
                   </span>
                 </div>
                 <div className="text-xs text-zinc-700 leading-relaxed font-medium">
-                  {reportData.headlineInsight}
+                  {localizedHeadline}
                 </div>
               </div>
 
@@ -248,7 +256,7 @@ function ReportContent() {
                     className="flex w-full items-center justify-center gap-2 rounded-full bg-amber-500 px-4 py-3 text-xs font-bold text-white shadow-xs hover:bg-amber-600 active:scale-95 transition-all"
                   >
                     <Sparkles className="h-4 w-4" />
-                    <span>Unlock Full Career Plan (₹1,499)</span>
+                    <span>{t.unlockCta}</span>
                   </Link>
                 ) : (
                   <Link
@@ -256,7 +264,7 @@ function ReportContent() {
                     className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 active:scale-95 transition-all"
                   >
                     <Calendar className="h-4 w-4" />
-                    <span>Meet your consultant</span>
+                    <span>{t.meetConsultant}</span>
                   </Link>
                 )}
 
@@ -266,14 +274,14 @@ function ReportContent() {
                   className="flex w-full items-center justify-center gap-2 rounded-full border border-zinc-200 px-4 py-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-all"
                 >
                   <Share2 className="h-3.5 w-3.5 text-indigo-600" />
-                  <span>Share with parent (7-day link)</span>
+                  <span>{t.share7DayLink}</span>
                 </button>
               </div>
 
               {/* Section Anchors Navigation (Desktop) */}
               <div className="hidden lg:block pt-3 border-t border-zinc-100 space-y-1">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-600 mb-2">
-                  Jump to Section
+                  {t.jumpToSection}
                 </div>
                 {navAnchors.map((anchor) => (
                   <button
@@ -289,7 +297,7 @@ function ReportContent() {
                     {anchor.locked && (
                       <span className="flex items-center gap-1 text-[10px] text-amber-700 font-semibold bg-amber-50 border border-amber-200/60 rounded-full px-2 py-0.2">
                         <Lock className="h-2.5 w-2.5" />
-                        <span>Unlock</span>
+                        <span>{t.unlockChip}</span>
                       </span>
                     )}
                   </button>
@@ -323,7 +331,7 @@ function ReportContent() {
                   <div className="absolute inset-0 z-10 bg-white/70 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
                     <div className="rounded-full bg-white/90 border border-zinc-200/80 px-4 py-2 shadow-xs text-xs font-bold text-zinc-900 flex items-center gap-2">
                       <Lock className="h-3.5 w-3.5 text-amber-600" />
-                      <span>Personality, Careers & Colleges are locked on the Free plan</span>
+                      <span>{t.lockedBanner}</span>
                     </div>
                   </div>
 

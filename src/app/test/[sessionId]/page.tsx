@@ -10,6 +10,10 @@ import {
   WifiOff,
   LogOut,
 } from 'lucide-react';
+import { LanguageDropdown } from '@/components/common/LanguageDropdown';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
+import { getLocalizedQuestion } from '@/lib/i18n/questions';
 
 interface Question {
   id: string;
@@ -45,6 +49,8 @@ interface TestState {
 
 function TestEngineContent({ sessionId }: { sessionId: string }) {
   const router = useRouter();
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].testEngine;
 
   // Test state
   const [testState, setTestState] = useState<TestState | null>(null);
@@ -343,14 +349,17 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
       <div className="flex min-h-screen items-center justify-center bg-zinc-50">
         <div className="text-center space-y-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent mx-auto" />
-          <div className="text-sm font-medium text-zinc-600">Restoring your test session...</div>
+          <div className="text-sm font-medium text-zinc-600">{t.restoringSession}</div>
         </div>
       </div>
     );
   }
 
   const currentQ = testState.questions[currentIndex];
+  const localizedQ = currentQ ? getLocalizedQuestion(currentQ, language) : null;
   const progressPercent = Math.round(((currentIndex + 1) / testState.questions.length) * 100);
+  const localizedSectionName =
+    t.sectionNames[testState.session.currentSection] || testState.currentSectionMeta.name;
 
   const formatTimer = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -365,21 +374,23 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
         {isOffline && (
           <div className="bg-amber-500 text-white text-xs font-semibold py-1.5 px-4 text-center flex items-center justify-center gap-2">
             <WifiOff className="h-3.5 w-3.5" />
-            <span>You&apos;re offline. Answers are safely saved on this device and will sync automatically.</span>
+            <span>{t.offlineBanner}</span>
           </div>
         )}
 
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6 h-16">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-              {testState.currentSectionMeta.name}
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 sm:px-6 h-16">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 truncate">
+              {localizedSectionName}
             </div>
             <div className="text-xs text-zinc-600 font-medium">
-              Question {currentIndex + 1} of {testState.questions.length}
+              {t.questionOf(currentIndex + 1, testState.questions.length)}
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <LanguageDropdown />
+
             {testState.isTimed && remainingTime !== null && (
               <div
                 className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-bold ${
@@ -394,8 +405,8 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
             )}
 
             <div className="hidden sm:block text-xs font-medium text-zinc-600">
-              {saveStatus === 'saving' && <span className="text-zinc-600">Saving...</span>}
-              {saveStatus === 'saved' && <span className="text-emerald-600 font-semibold">Saved ✓</span>}
+              {saveStatus === 'saving' && <span className="text-zinc-600">{t.saving}</span>}
+              {saveStatus === 'saved' && <span className="text-emerald-600 font-semibold">{t.saved}</span>}
             </div>
 
             <Link
@@ -403,7 +414,7 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Save & Exit</span>
+              <span className="hidden sm:inline">{t.saveAndExit}</span>
             </Link>
           </div>
         </div>
@@ -418,24 +429,24 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
 
       {/* Main Question Presentation Area */}
       <main className="mx-auto max-w-4xl w-full px-4 sm:px-6 py-8 sm:py-12 flex-1 flex flex-col justify-center">
-        {currentQ ? (
+        {currentQ && localizedQ ? (
           <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 sm:p-10 shadow-xs space-y-8">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-zinc-600 uppercase tracking-wider">
                   {currentQ.section === 'interests'
-                    ? 'Interests & Activities'
+                    ? t.interestsLabel
                     : currentQ.subType
-                    ? `Category: ${currentQ.subType}`
-                    : 'Question'}
+                    ? t.categoryLabel(t.subTypes[currentQ.subType] || currentQ.subType)
+                    : t.questionLabel}
                 </span>
                 <span className="text-xs font-medium text-zinc-600">
-                  {currentQ.type === 'likert' ? 'Rate 1 to 5' : 'Multiple Choice (A-D)'}
+                  {currentQ.type === 'likert' ? t.rate1to5 : t.multipleChoice}
                 </span>
               </div>
 
               <h2 className="text-xl sm:text-2xl font-bold text-zinc-950 leading-relaxed">
-                {currentQ.stemText}
+                {localizedQ.stemText}
               </h2>
 
               {currentQ.stemImage && (
@@ -448,19 +459,14 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
             {currentQ.type === 'likert' ? (
               <div className="space-y-4 pt-2">
                 <div className="grid grid-cols-5 gap-2 sm:gap-3">
-                  {[
-                    { val: '1', label: 'Strongly Disagree' },
-                    { val: '2', label: 'Disagree' },
-                    { val: '3', label: 'Neutral' },
-                    { val: '4', label: 'Agree' },
-                    { val: '5', label: 'Strongly Agree' },
-                  ].map((opt) => {
-                    const isSelected = selectedAnswer === opt.val;
+                  {t.likertLabels.map((label, idx) => {
+                    const val = String(idx + 1);
+                    const isSelected = selectedAnswer === val;
                     return (
                       <button
-                        key={opt.val}
+                        key={val}
                         type="button"
-                        onClick={() => saveAnswer(opt.val)}
+                        onClick={() => saveAnswer(val)}
                         className={`group flex flex-col items-center justify-center p-3 sm:p-4 rounded-2xl border-2 transition-all ${
                           isSelected
                             ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 shadow-xs scale-102'
@@ -474,23 +480,23 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
                               : 'bg-zinc-100 text-zinc-700 group-hover:bg-zinc-200'
                           }`}
                         >
-                          {opt.val}
+                          {val}
                         </div>
                         <span className="hidden sm:inline-block text-[11px] font-medium text-center mt-2 text-zinc-600 group-hover:text-zinc-900">
-                          {opt.label}
+                          {label}
                         </span>
                       </button>
                     );
                   })}
                 </div>
                 <div className="flex justify-between text-[11px] text-zinc-600 px-1 sm:hidden">
-                  <span>1: Disagree</span>
-                  <span>5: Agree</span>
+                  <span>{t.mobileDisagree}</span>
+                  <span>{t.mobileAgree}</span>
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
-                {currentQ.options?.map((opt) => {
+                {localizedQ.options?.map((opt) => {
                   const isSelected = selectedAnswer === opt.key;
                   return (
                     <button
@@ -526,11 +532,13 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
                 disabled={currentIndex === 0}
                 className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-30 disabled:pointer-events-none"
               >
-                <ArrowLeft className="h-4 w-4" /> Previous
+                <ArrowLeft className="h-4 w-4" /> {t.previous}
               </button>
 
               <div className="text-[11px] text-zinc-600 hidden sm:block">
-                Press <kbd className="px-1 py-0.5 rounded bg-zinc-100 border text-[10px] font-mono">Enter ↵</kbd> for next
+                {t.pressEnterPrefix}{' '}
+                <kbd className="px-1 py-0.5 rounded bg-zinc-100 border text-[10px] font-mono">Enter ↵</kbd>{' '}
+                {t.pressEnterSuffix}
               </div>
 
               <button
@@ -541,10 +549,10 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
               >
                 <span>
                   {currentIndex === testState.questions.length - 1
-                    ? 'Complete Section'
+                    ? t.completeSection
                     : currentQ.type === 'mcq' && !selectedAnswer
-                    ? 'Skip Question'
-                    : 'Next Question'}
+                    ? t.skipQuestion
+                    : t.nextQuestion}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -552,13 +560,13 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
           </div>
         ) : (
           <div className="text-center p-8 bg-white rounded-2xl border">
-            No questions available for this section.
+            {t.noQuestions}
           </div>
         )}
       </main>
 
       <footer className="py-4 text-center text-xs text-zinc-600 border-t border-zinc-200/60 bg-white">
-        Autosaved to your private student session · You can close the tab anytime and resume
+        {t.footerNote}
       </footer>
     </div>
   );

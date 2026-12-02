@@ -14,6 +14,9 @@ import { CourseCards } from '@/components/report/CourseCards';
 import { CollegeCards } from '@/components/report/CollegeCards';
 import { ConsultantCollegeNotice } from '@/components/report/ConsultantCollegeNotice';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { LanguageDropdown } from '@/components/common/LanguageDropdown';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS, getLocalizedHeadlineInsight } from '@/lib/i18n/ui';
 import { ReportPayload } from '@/server/scoring/service';
 import { RiasecLetter } from '@/config/scoring';
 import { FEATURES } from '@/config/features';
@@ -23,6 +26,8 @@ interface SharePageProps {
 }
 
 function SharedReportContent({ token }: { token: string }) {
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].report;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +71,7 @@ function SharedReportContent({ token }: { token: string }) {
       <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-4">
         <div className="text-center space-y-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent mx-auto" />
-          <p className="text-xs font-semibold text-zinc-600">Loading shared report...</p>
+          <p className="text-xs font-semibold text-zinc-600">{t.shared.loading}</p>
         </div>
       </div>
     );
@@ -80,17 +85,17 @@ function SharedReportContent({ token }: { token: string }) {
             {isExpired ? <Clock className="h-6 w-6" /> : <AlertTriangle className="h-6 w-6" />}
           </div>
           <h2 className="text-lg font-bold text-zinc-950">
-            {isExpired ? 'Link Expired' : 'Report Unavailable'}
+            {isExpired ? t.shared.expiredTitle : t.shared.unavailableTitle}
           </h2>
           <p className="text-xs text-zinc-600 leading-relaxed">
-            {error || 'This report link is no longer accessible.'}
+            {error || t.shared.unavailableDesc}
           </p>
           <div className="pt-2">
             <Link
               href="/"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 px-6 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
             >
-              <span>Go to CareerChecks Home</span>
+              <span>{t.shared.goHome}</span>
             </Link>
           </div>
         </div>
@@ -100,12 +105,13 @@ function SharedReportContent({ token }: { token: string }) {
 
   const topLetters = report.riasecCode.split('') as RiasecLetter[];
   const isPaid = report.plan === 'paid';
+  const localizedHeadline = getLocalizedHeadlineInsight(topLetters, language, report.headlineInsight);
 
   return (
     <div className="min-h-screen bg-zinc-50/60 pb-20">
       {/* Top Read-Only Notice Banner */}
       <div className="bg-indigo-900 text-white px-4 py-2 text-center text-xs font-medium">
-        <span>Viewing {studentName}&apos;s CareerChecks Report · Read-Only Access (Parent / Guardian)</span>
+        <span>{t.shared.readOnlyBanner(studentName)}</span>
       </div>
 
       {/* Header */}
@@ -113,12 +119,15 @@ function SharedReportContent({ token }: { token: string }) {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6 h-16">
           <div className="flex items-center gap-2">
             <BrandLogo href="/" size="sm" />
-            <span className="text-xs text-zinc-600 font-medium">· Student Results</span>
+            <span className="text-xs text-zinc-600 font-medium">{t.shared.studentResults}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-zinc-600">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <span className="hidden sm:inline">Verified student link</span>
+          <div className="flex items-center gap-3 text-xs text-zinc-600">
+            <LanguageDropdown />
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span className="hidden sm:inline">{t.shared.verifiedLink}</span>
+            </div>
           </div>
         </div>
       </header>
@@ -128,15 +137,15 @@ function SharedReportContent({ token }: { token: string }) {
         {/* Profile Headline */}
         <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 sm:p-8 shadow-xs space-y-4">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-            <span>Interest Holland Code: {report.riasecCode}</span>
+            <span>{t.shared.interestHollandCode(report.riasecCode)}</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-950">
-            {studentName}&apos;s Career Discovery Report
+            {t.shared.discoveryTitle(studentName)}
           </h1>
 
           <p className="text-sm text-zinc-700 leading-relaxed max-w-3xl">
-            {report.headlineInsight}
+            {localizedHeadline}
           </p>
         </div>
 

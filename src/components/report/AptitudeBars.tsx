@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { APTITUDE_SUBTYPES, AptitudeSubType } from '@/config/scoring';
+import { AptitudeSubType } from '@/config/scoring';
 import { Table, Eye, Brain } from 'lucide-react';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
 
 interface AptitudeBarsProps {
   scores: {
@@ -15,14 +17,16 @@ interface AptitudeBarsProps {
 
 export function AptitudeBars({ scores }: AptitudeBarsProps) {
   const [viewAsTable, setViewAsTable] = useState(false);
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].aptitude;
 
   const subTypes: AptitudeSubType[] = ['logical', 'verbal', 'spatial'];
 
   const getDescriptor = (score: number) => {
-    if (score >= 80) return 'Exceptional strength';
-    if (score >= 60) return 'Proficient';
-    if (score >= 40) return 'Developing';
-    return 'Exploratory';
+    if (score >= 80) return t.bands.exceptional;
+    if (score >= 60) return t.bands.proficient;
+    if (score >= 40) return t.bands.developing;
+    return t.bands.exploratory;
   };
 
   return (
@@ -30,26 +34,26 @@ export function AptitudeBars({ scores }: AptitudeBarsProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-            Cognitive Aptitude Profile
+            {t.badge}
           </div>
-          <h3 className="text-lg font-bold text-zinc-950">Reasoning Sub-Scores</h3>
+          <h3 className="text-lg font-bold text-zinc-950">{t.title}</h3>
         </div>
 
         <button
           type="button"
           onClick={() => setViewAsTable(!viewAsTable)}
           className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 active:scale-95 transition-all self-start sm:self-auto"
-          aria-label={viewAsTable ? 'Switch to bar charts view' : 'Switch to accessible table view'}
+          aria-label={viewAsTable ? t.viewAsBars : t.viewAsTable}
         >
           {viewAsTable ? (
             <>
               <Eye className="h-3.5 w-3.5 text-indigo-600" />
-              <span>View as Bars</span>
+              <span>{t.viewAsBars}</span>
             </>
           ) : (
             <>
               <Table className="h-3.5 w-3.5 text-indigo-600" />
-              <span>View as Table</span>
+              <span>{t.viewAsTable}</span>
             </>
           )}
         </button>
@@ -60,16 +64,16 @@ export function AptitudeBars({ scores }: AptitudeBarsProps) {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-zinc-200 text-zinc-500 font-semibold uppercase tracking-wider">
-                <th className="py-2.5 px-3">Sub-Type</th>
-                <th className="py-2.5 px-3 text-right">Score</th>
-                <th className="py-2.5 px-3">Performance Band</th>
-                <th className="py-2.5 px-3">Skills Tested</th>
+                <th className="py-2.5 px-3">{t.colSubType}</th>
+                <th className="py-2.5 px-3 text-right">{t.colScore}</th>
+                <th className="py-2.5 px-3">{t.colBand}</th>
+                <th className="py-2.5 px-3">{t.colSkills}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {subTypes.map((type) => {
                 const val = scores[type];
-                const meta = APTITUDE_SUBTYPES[type];
+                const meta = t.subTypes[type];
                 return (
                   <tr key={type} className="text-zinc-700">
                     <td className="py-3 px-3 font-semibold text-zinc-900">{meta.name}</td>
@@ -80,10 +84,10 @@ export function AptitudeBars({ scores }: AptitudeBarsProps) {
                 );
               })}
               <tr className="bg-indigo-50/50 font-bold text-indigo-950">
-                <td className="py-3 px-3">Overall Composite Aptitude</td>
+                <td className="py-3 px-3">{t.compositeTitle}</td>
                 <td className="py-3 px-3 text-right font-mono">{scores.overall}%</td>
                 <td className="py-3 px-3">{getDescriptor(scores.overall)}</td>
-                <td className="py-3 px-3 text-zinc-600">Arithmetic average of reasoning domains</td>
+                <td className="py-3 px-3 text-zinc-600">{t.compositeDesc}</td>
               </tr>
             </tbody>
           </table>
@@ -92,7 +96,7 @@ export function AptitudeBars({ scores }: AptitudeBarsProps) {
         <div className="space-y-5">
           {subTypes.map((type) => {
             const val = scores[type];
-            const meta = APTITUDE_SUBTYPES[type];
+            const meta = t.subTypes[type];
             return (
               <div key={type} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
@@ -122,8 +126,8 @@ export function AptitudeBars({ scores }: AptitudeBarsProps) {
                 <Brain className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-xs font-bold text-indigo-950">Composite Aptitude Average</div>
-                <div className="text-[11px] text-zinc-600">Equally weighted across all reasoning types</div>
+                <div className="text-xs font-bold text-indigo-950">{t.compositeTitle}</div>
+                <div className="text-[11px] text-zinc-600">{t.compositeSub}</div>
               </div>
             </div>
             <div className="text-right">

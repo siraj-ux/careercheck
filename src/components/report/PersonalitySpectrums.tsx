@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { PERSONALITY_SPECTRUMS, SpectrumKey } from '@/config/scoring';
 import { Table, Eye } from 'lucide-react';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
 
 interface PersonalitySpectrumsProps {
   spectrums: Record<SpectrumKey, number>;
@@ -10,6 +12,8 @@ interface PersonalitySpectrumsProps {
 
 export function PersonalitySpectrums({ spectrums }: PersonalitySpectrumsProps) {
   const [viewAsTable, setViewAsTable] = useState(false);
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].personality;
 
   const spectrumKeys = Object.keys(PERSONALITY_SPECTRUMS) as SpectrumKey[];
 
@@ -18,29 +22,27 @@ export function PersonalitySpectrums({ spectrums }: PersonalitySpectrumsProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-            Workstyle & Temperament
+            {t.badge}
           </div>
-          <h3 className="text-lg font-bold text-zinc-950">Five Neutral Personality Spectrums</h3>
-          <p className="text-xs text-zinc-600 mt-0.5">
-            Every trait is a distinct strength. Neither end is judged as &apos;good&apos; or &apos;bad&apos;.
-          </p>
+          <h3 className="text-lg font-bold text-zinc-950">{t.title}</h3>
+          <p className="text-xs text-zinc-600 mt-0.5">{t.subtitle}</p>
         </div>
 
         <button
           type="button"
           onClick={() => setViewAsTable(!viewAsTable)}
           className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 active:scale-95 transition-all self-start sm:self-auto"
-          aria-label={viewAsTable ? 'Switch to spectrum sliders view' : 'Switch to accessible table view'}
+          aria-label={viewAsTable ? t.viewAsSpectrums : t.viewAsTable}
         >
           {viewAsTable ? (
             <>
               <Eye className="h-3.5 w-3.5 text-indigo-600" />
-              <span>View as Spectrums</span>
+              <span>{t.viewAsSpectrums}</span>
             </>
           ) : (
             <>
               <Table className="h-3.5 w-3.5 text-indigo-600" />
-              <span>View as Table</span>
+              <span>{t.viewAsTable}</span>
             </>
           )}
         </button>
@@ -51,17 +53,17 @@ export function PersonalitySpectrums({ spectrums }: PersonalitySpectrumsProps) {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-zinc-200 text-zinc-500 font-semibold uppercase tracking-wider">
-                <th className="py-2.5 px-3">Left Anchor</th>
-                <th className="py-2.5 px-3 text-center">Score (0-100)</th>
-                <th className="py-2.5 px-3">Right Anchor</th>
-                <th className="py-2.5 px-3">Your Leaning Insight</th>
+                <th className="py-2.5 px-3">{t.colLeft}</th>
+                <th className="py-2.5 px-3 text-center">{t.colScore}</th>
+                <th className="py-2.5 px-3">{t.colRight}</th>
+                <th className="py-2.5 px-3">{t.colInsight}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {spectrumKeys.map((key) => {
-                const meta = PERSONALITY_SPECTRUMS[key];
+                const meta = t.spectrums[key];
                 const score = spectrums[key] ?? 50;
-                const leaningDesc = score <= 45 ? meta.leftDesc : score >= 55 ? meta.rightDesc : 'Balanced versatility across both complementary traits.';
+                const leaningDesc = score <= 45 ? meta.leftDesc : score >= 55 ? meta.rightDesc : t.balancedDesc;
                 return (
                   <tr key={key} className="text-zinc-700">
                     <td className="py-3 px-3 font-semibold text-zinc-900">{meta.leftLabel}</td>
@@ -77,7 +79,7 @@ export function PersonalitySpectrums({ spectrums }: PersonalitySpectrumsProps) {
       ) : (
         <div className="space-y-6">
           {spectrumKeys.map((key) => {
-            const meta = PERSONALITY_SPECTRUMS[key];
+            const meta = t.spectrums[key];
             const score = spectrums[key] ?? 50;
 
             return (
@@ -88,7 +90,7 @@ export function PersonalitySpectrums({ spectrums }: PersonalitySpectrumsProps) {
                     {meta.leftLabel}
                   </span>
                   <span className="font-mono text-[11px] font-bold text-zinc-600">
-                    {score}% Leaning
+                    {t.leaningLabel(score)}
                   </span>
                   <span className={`font-semibold transition-colors ${score >= 55 ? 'text-indigo-700 font-bold' : 'text-zinc-600'}`}>
                     {meta.rightLabel}

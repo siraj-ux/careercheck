@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Poppins, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { LanguageProvider } from '@/components/common/LanguageProvider';
 
 const poppins = Poppins({
   variable: '--font-poppins',
@@ -65,7 +66,7 @@ export default function RootLayout({
         className="min-h-full flex flex-col bg-[#F2F2F2] text-zinc-950 font-sans selection:bg-[#EBF3FB] selection:text-[#004C99]"
         suppressHydrationWarning
       >
-        {children}
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );

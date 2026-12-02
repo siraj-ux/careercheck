@@ -12,10 +12,16 @@ import {
 } from 'lucide-react';
 import { SECTION_META, SectionType, SECTION_ORDER_UG, SECTION_ORDER_PG } from '@/lib/constants/sections';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { LanguageDropdown } from '@/components/common/LanguageDropdown';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
 
 function SectionBreakContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].testBreak;
+  const sectionNames = UI_TRANSLATIONS[language].testEngine.sectionNames;
 
   const sessionId = searchParams.get('sessionId');
   const finishedSection = (searchParams.get('section') || 'interests') as SectionType;
@@ -95,24 +101,33 @@ function SectionBreakContent() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-zinc-50">
-        <div className="text-sm text-zinc-600 animate-pulse">Loading section progress...</div>
+        <div className="text-sm text-zinc-600 animate-pulse">{t.loadingProgress}</div>
       </div>
     );
   }
+
+  const finishedSectionLabel = sectionNames[finishedSection] || finishedMeta.name;
+  const nextSectionLabel = nextMeta ? sectionNames[currentSection] || nextMeta.name : '';
+  const localizedTeaser = t.teasers[finishedSection] || finishedMeta.teaser;
 
   return (
     <div className="min-h-screen bg-zinc-50/60 pb-16">
       {/* Header */}
       <header className="border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6 h-16">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 sm:px-6 h-16">
           <div className="flex items-center gap-2">
             <BrandLogo href="/" size="sm" />
-            <span className="text-xs text-zinc-600 font-medium">· Section Break</span>
+            <span className="hidden sm:inline text-xs text-zinc-600 font-medium">
+              {t.sectionBreakLabel}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600">
-            <CheckCircle2 className="h-4 w-4" />
-            <span>Saved ✓</span>
+          <div className="flex items-center gap-3">
+            <LanguageDropdown />
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{t.savedBadge}</span>
+            </div>
           </div>
         </div>
       </header>
@@ -125,25 +140,25 @@ function SectionBreakContent() {
             <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
               <Sparkles className="h-3.5 w-3.5" />
               {isTestComplete
-                ? 'All Sections Completed!'
-                : `Section ${finishedIdx + 1} done. ${sectionsRemaining} to go.`}
+                ? t.allCompletedBadge
+                : t.sectionDoneBadge(finishedIdx + 1, sectionsRemaining)}
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-950">
-              {isTestComplete ? 'Spectacular work! Your test is complete.' : 'Nice work. All answers saved.'}
+              {isTestComplete ? t.completedTitle : t.savedTitle}
             </h1>
 
             {isExpired && (
               <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-800">
-                The timed {finishedMeta.name} section reached its duration limit and was automatically submitted. Unanswered items were recorded as skipped.
+                {t.expiredNotice(finishedSectionLabel)}
               </div>
             )}
 
             {/* Teaser insight from completed section */}
-            {finishedMeta.teaser && !isTestComplete && (
+            {localizedTeaser && !isTestComplete && (
               <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 text-xs text-indigo-950">
-                <span className="font-bold">A first glimpse: </span>
-                <span className="italic">{finishedMeta.teaser}</span>
+                <span className="font-bold">{t.firstGlimpse} </span>
+                <span className="italic">{localizedTeaser}</span>
               </div>
             )}
           </div>
@@ -151,12 +166,13 @@ function SectionBreakContent() {
           {/* Dotted Path Progress */}
           <div className="space-y-2 pt-2">
             <div className="text-xs font-bold uppercase tracking-wider text-zinc-600">
-              Overall Test Progress
+              {t.overallProgress}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {sections.map((sec, idx) => {
                 const isDone = idx <= finishedIdx;
                 const isCurrent = sec === currentSection && !isTestComplete;
+                const secLabel = sectionNames[sec] || SECTION_META[sec].name;
                 return (
                   <div
                     key={sec}
@@ -169,14 +185,14 @@ function SectionBreakContent() {
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono text-zinc-600">Part {idx + 1}</span>
+                      <span className="text-[11px] font-mono text-zinc-600">{t.partLabel(idx + 1)}</span>
                       {isDone ? (
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                       ) : (
                         <div className="h-2 w-2 rounded-full bg-zinc-300" />
                       )}
                     </div>
-                    <div className="mt-1 font-semibold truncate">{SECTION_META[sec].name.split(' ')[0]}</div>
+                    <div className="mt-1 font-semibold truncate">{secLabel}</div>
                   </div>
                 );
               })}
@@ -187,17 +203,17 @@ function SectionBreakContent() {
           {!isTestComplete && nextMeta && (
             <div className="rounded-2xl border border-zinc-200/90 bg-zinc-50/60 p-5 space-y-2">
               <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-                Up Next: Section {sections.indexOf(currentSection) + 1}
+                {t.upNext(sections.indexOf(currentSection) + 1)}
               </div>
-              <div className="text-lg font-bold text-zinc-900">{nextMeta.name}</div>
+              <div className="text-lg font-bold text-zinc-900">{nextSectionLabel}</div>
               <div className="flex flex-wrap gap-3 text-xs text-zinc-600 pt-1">
                 <span className="flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-indigo-600" /> {nextMeta.durationMin} minutes
+                  <Clock className="h-3.5 w-3.5 text-indigo-600" /> {t.minutesUnit(nextMeta.durationMin)}
                 </span>
                 <span>·</span>
-                <span>{nextMeta.questionsCount} questions</span>
+                <span>{t.questionsUnit(nextMeta.questionsCount)}</span>
                 <span>·</span>
-                <span>{nextMeta.isTimed ? 'Timed section' : 'Untimed · answer naturally'}</span>
+                <span>{nextMeta.isTimed ? t.timedSection : t.untimedSection}</span>
               </div>
             </div>
           )}
@@ -209,7 +225,7 @@ function SectionBreakContent() {
               className="inline-flex items-center gap-2 rounded-full border border-zinc-300 px-6 py-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 w-full sm:w-auto justify-center"
             >
               <LogOut className="h-4 w-4" />
-              <span>Pause and come back later</span>
+              <span>{t.saveExitBtn}</span>
             </Link>
 
             <button
@@ -217,7 +233,7 @@ function SectionBreakContent() {
               onClick={handleContinue}
               className="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-8 py-3.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95 transition-all w-full sm:w-auto justify-center"
             >
-              <span>{isTestComplete ? 'View My Report' : `Continue to ${nextMeta?.name.split(' ')[0]}`}</span>
+              <span>{isTestComplete ? t.viewReportBtn : t.continueBtn}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { CollegeMatchingResult, MatchedCollege } from '@/server/scoring/collegeMatching';
 import { MapPin, IndianRupee, AlertCircle, Bookmark } from 'lucide-react';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
 
 interface CollegeCardsProps {
   colleges: CollegeMatchingResult;
@@ -10,32 +12,34 @@ interface CollegeCardsProps {
 
 export function CollegeCards({ colleges }: CollegeCardsProps) {
   const [activeTab, setActiveTab] = useState<'safe' | 'target' | 'reach'>('target');
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].colleges;
 
   const tabList: { key: 'safe' | 'target' | 'reach'; label: string; count: number; desc: string }[] = [
     {
       key: 'safe',
-      label: 'Safe Colleges',
+      label: t.safeLabel,
       count: colleges.safe.length,
-      desc: 'High admission likelihood (Marks ≥ Cutoff + 5)',
+      desc: t.safeDesc,
     },
     {
       key: 'target',
-      label: 'Target Colleges',
+      label: t.targetLabel,
       count: colleges.target.length,
-      desc: 'Balanced competitive match (Marks within Cutoff ± 5)',
+      desc: t.targetDesc,
     },
     {
       key: 'reach',
-      label: 'Reach Colleges',
+      label: t.reachLabel,
       count: colleges.reach.length,
-      desc: 'Ambitious aspirations (Marks within 5-15 of Cutoff)',
+      desc: t.reachDesc,
     },
   ];
 
   const currentList: MatchedCollege[] = colleges[activeTab] || [];
 
   const formatCurrency = (amount: number | null | undefined) => {
-    if (amount == null) return 'Fees not set';
+    if (amount == null) return t.feeNotSet;
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
@@ -47,12 +51,10 @@ export function CollegeCards({ colleges }: CollegeCardsProps) {
     <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 sm:p-7 shadow-xs space-y-6">
       <div>
         <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-          Institutional Match
+          {t.badge}
         </div>
-        <h3 className="text-lg font-bold text-zinc-950">Safe, Target & Reach Colleges</h3>
-        <p className="text-xs text-zinc-600 mt-0.5">
-          Calculated using your academic percentage, budget boundaries, and city preferences.
-        </p>
+        <h3 className="text-lg font-bold text-zinc-950">{t.title}</h3>
+        <p className="text-xs text-zinc-600 mt-0.5">{t.subtitle}</p>
       </div>
 
       {/* Tabs */}
@@ -89,7 +91,7 @@ export function CollegeCards({ colleges }: CollegeCardsProps) {
       {/* College List */}
       {currentList.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center text-xs text-zinc-600">
-          No colleges found matching the current criteria in this category. You can widen your budget or toggle relocation in your profile.
+          {t.emptyState}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -101,7 +103,7 @@ export function CollegeCards({ colleges }: CollegeCardsProps) {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-600">
-                    {col.type} Institution
+                    {col.type} {t.institutionSuffix}
                   </span>
                   <h4 className="text-sm font-bold text-zinc-950">{col.name}</h4>
                 </div>
@@ -124,10 +126,10 @@ export function CollegeCards({ colleges }: CollegeCardsProps) {
                   {col.annualFees != null ? (
                     <>
                       <IndianRupee className="h-3 w-3 text-zinc-600" />
-                      <span>{formatCurrency(col.annualFees)} / yr</span>
+                      <span>{formatCurrency(col.annualFees)} {t.perYear}</span>
                     </>
                   ) : (
-                    <span className="text-zinc-500 font-sans text-xs italic">Annual fee not set</span>
+                    <span className="text-zinc-500 font-sans text-xs italic">{t.feeNotSet}</span>
                   )}
                 </span>
               </div>
@@ -135,7 +137,7 @@ export function CollegeCards({ colleges }: CollegeCardsProps) {
               {/* Exams accepted */}
               {col.exams.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
-                  <span className="text-zinc-600 text-[11px]">Exams:</span>
+                  <span className="text-zinc-600 text-[11px]">{t.examsLabel}</span>
                   {col.exams.map((ex) => (
                     <span
                       key={ex}
@@ -149,9 +151,9 @@ export function CollegeCards({ colleges }: CollegeCardsProps) {
 
               {/* Cutoff requirement */}
               <div className="flex items-center justify-between pt-2 border-t border-zinc-100 text-[11px]">
-                <span className="text-zinc-600">Estimated admission cutoff:</span>
+                <span className="text-zinc-600">{t.cutoffLabel}</span>
                 <span className="font-mono font-bold text-indigo-600">
-                  {col.cutoffPercent != null ? `${col.cutoffPercent}%` : 'TBD'}
+                  {col.cutoffPercent != null ? `${col.cutoffPercent}%` : t.tbd}
                 </span>
               </div>
             </div>
@@ -163,7 +165,7 @@ export function CollegeCards({ colleges }: CollegeCardsProps) {
       <div className="flex items-start gap-2 rounded-2xl bg-zinc-50 border border-zinc-200 p-3.5 text-xs text-zinc-600">
         <AlertCircle className="h-4 w-4 text-zinc-600 shrink-0 mt-0.5" />
         <span>
-          <strong>{colleges.disclaimer}</strong> Seat matrices, reservation quotas, and individual university cutoffs change every academic cycle.
+          <strong>{language === 'en' ? colleges.disclaimer : t.disclaimerTitle}</strong> {t.disclaimerTail}
         </span>
       </div>
     </div>

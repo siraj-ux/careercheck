@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   Compass,
 } from 'lucide-react';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS, translateCourseReason } from '@/lib/i18n/ui';
 
 interface CourseCardsProps {
   courses: CourseMatchingResult;
@@ -20,6 +22,8 @@ interface CourseCardsProps {
 export function CourseCards({ courses }: CourseCardsProps) {
   const [activeTrack, setActiveTrack] = useState<'all' | 'primary' | 'alternative' | 'backup'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].courses;
 
   const primaryList = courses?.primary || [];
   const alternativeList = courses?.alternative || [];
@@ -29,27 +33,27 @@ export function CourseCards({ courses }: CourseCardsProps) {
   const tracks = [
     {
       key: 'all' as const,
-      label: 'All Matching Courses',
+      label: t.tracks.all.label,
       count: allList.length,
-      desc: 'Top high-fit degree and professional programs recommended strictly from the courses directory',
+      desc: t.tracks.all.desc,
     },
     {
       key: 'primary' as const,
-      label: 'Primary Track',
+      label: t.tracks.primary.label,
       count: primaryList.length > 0 ? primaryList.length : allList.length,
-      desc: 'Highest psychological & aptitude alignment (Best Fit: 88–98%)',
+      desc: t.tracks.primary.desc,
     },
     {
       key: 'alternative' as const,
-      label: 'Alternative Track',
+      label: t.tracks.alternative.label,
       count: alternativeList.length > 0 ? alternativeList.length : allList.length,
-      desc: 'Complementary career pathways aligned with your cognitive strengths (80–87%)',
+      desc: t.tracks.alternative.desc,
     },
     {
       key: 'backup' as const,
-      label: 'Backup Track',
+      label: t.tracks.backup.label,
       count: backupList.length > 0 ? backupList.length : allList.length,
-      desc: 'Solid, practical foundation programs offering reliable admissions & stability (75–79%)',
+      desc: t.tracks.backup.desc,
     },
   ];
 
@@ -68,21 +72,21 @@ export function CourseCards({ courses }: CourseCardsProps) {
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
             <Sparkles className="h-3 w-3 text-indigo-600" />
-            <span>Primary Track</span>
+            <span>{t.tracks.primary.label}</span>
           </span>
         );
       case 'alternative':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200/80 px-2.5 py-0.5 text-[11px] font-bold text-teal-700">
             <Compass className="h-3 w-3 text-teal-600" />
-            <span>Alternative Track</span>
+            <span>{t.tracks.alternative.label}</span>
           </span>
         );
       case 'backup':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700">
             <ShieldCheck className="h-3 w-3 text-zinc-600" />
-            <span>Backup Track</span>
+            <span>{t.tracks.backup.label}</span>
           </span>
         );
     }
@@ -95,12 +99,10 @@ export function CourseCards({ courses }: CourseCardsProps) {
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600">
             <GraduationCap className="h-4 w-4 text-indigo-600" />
-            <span>Academic Alignment</span>
+            <span>{t.badge}</span>
           </div>
-          <h3 className="text-lg font-bold text-zinc-950 mt-0.5">Suggested Courses & Programs</h3>
-          <p className="text-xs text-zinc-600 mt-1">
-            Curated degree pathways matching your 12th stream, Holland RIASEC interests, and aptitude profile.
-          </p>
+          <h3 className="text-lg font-bold text-zinc-950 mt-0.5">{t.title}</h3>
+          <p className="text-xs text-zinc-600 mt-1">{t.subtitle}</p>
         </div>
 
         {/* View toggle (Card vs Table) */}
@@ -114,7 +116,7 @@ export function CourseCards({ courses }: CourseCardsProps) {
               }`}
           >
             <LayoutGrid className="h-3.5 w-3.5" />
-            <span>Cards</span>
+            <span>{t.cardsBtn}</span>
           </button>
           <button
             type="button"
@@ -125,7 +127,7 @@ export function CourseCards({ courses }: CourseCardsProps) {
               }`}
           >
             <TableIcon className="h-3.5 w-3.5" />
-            <span>Table</span>
+            <span>{t.tableBtn}</span>
           </button>
         </div>
       </div>
@@ -165,10 +167,8 @@ export function CourseCards({ courses }: CourseCardsProps) {
       {displayedCourses.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center text-xs text-zinc-600 space-y-2">
           <Sparkles className="h-5 w-5 text-indigo-500 mx-auto animate-pulse" />
-          <p className="font-semibold text-zinc-800">Calibrating Approximate Course Recommendations</p>
-          <p className="text-zinc-500 max-w-md mx-auto">
-            Our recommendation engine is identifying the closest academic degree programs matching your aptitude and interest profile.
-          </p>
+          <p className="font-semibold text-zinc-800">{t.calibratingTitle}</p>
+          <p className="text-zinc-500 max-w-md mx-auto">{t.calibratingDesc}</p>
         </div>
       ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -188,7 +188,7 @@ export function CourseCards({ courses }: CourseCardsProps) {
 
                 <div className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200/70 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                   <Sparkles className="h-3 w-3" />
-                  <span>{course.fitPercent}% Fit</span>
+                  <span>{t.fitBadge(course.fitPercent)}</span>
                 </div>
               </div>
 
@@ -198,22 +198,22 @@ export function CourseCards({ courses }: CourseCardsProps) {
                   {course.name}
                 </h4>
                 <div className="flex items-center gap-2 mt-1 text-[11px] text-zinc-500 font-medium">
-                  <span>Level: {course.level || 'Undergraduate'}</span>
+                  <span>{t.levelLabel} {course.level || 'Undergraduate'}</span>
                   <span>•</span>
-                  <span>Category: {course.category}</span>
+                  <span>{t.categoryLabel} {course.category}</span>
                 </div>
               </div>
 
               {/* Match Reasons */}
               <div className="space-y-1.5 pt-1">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-600">
-                  Why this course fits you
+                  {t.whyFits}
                 </div>
                 <div className="space-y-1">
                   {course.reasons.map((reason, rIdx) => (
                     <div key={rIdx} className="flex items-start gap-1.5 text-xs text-zinc-700">
                       <CheckCircle className="h-3.5 w-3.5 text-indigo-600 shrink-0 mt-0.5" />
-                      <span className="leading-tight">{reason}</span>
+                      <span className="leading-tight">{translateCourseReason(reason, language)}</span>
                     </div>
                   ))}
                 </div>
@@ -221,10 +221,10 @@ export function CourseCards({ courses }: CourseCardsProps) {
 
               {/* Footer */}
               <div className="flex items-center justify-between pt-2 border-t border-zinc-100 text-[11px] text-zinc-500">
-                <span className="font-mono">Recommendation #{idx + 1}</span>
+                <span className="font-mono">{t.recommendationNum(idx + 1)}</span>
                 <span className="inline-flex items-center gap-1 text-indigo-600 font-semibold group-hover:underline">
                   <Layers className="h-3.5 w-3.5" />
-                  <span>Curriculum Match</span>
+                  <span>{t.curriculumMatch}</span>
                 </span>
               </div>
             </div>
@@ -237,11 +237,11 @@ export function CourseCards({ courses }: CourseCardsProps) {
             <thead className="bg-zinc-50 border-b border-zinc-200 font-semibold text-zinc-900">
               <tr>
                 <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Course / Degree</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Track</th>
-                <th className="px-4 py-3">Fit %</th>
-                <th className="px-4 py-3">Key Match Insight</th>
+                <th className="px-4 py-3">{t.colCourse}</th>
+                <th className="px-4 py-3">{t.colCategory}</th>
+                <th className="px-4 py-3">{t.colTrack}</th>
+                <th className="px-4 py-3">{t.colFit}</th>
+                <th className="px-4 py-3">{t.colInsight}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200/60 bg-white">
@@ -256,7 +256,9 @@ export function CourseCards({ courses }: CourseCardsProps) {
                   </td>
                   <td className="px-4 py-3 capitalize">{c.track}</td>
                   <td className="px-4 py-3 font-bold text-emerald-700">{c.fitPercent}%</td>
-                  <td className="px-4 py-3 text-zinc-600 leading-snug">{c.reasons[0] || 'High aptitude & interest match'}</td>
+                  <td className="px-4 py-3 text-zinc-600 leading-snug">
+                    {c.reasons[0] ? translateCourseReason(c.reasons[0], language) : t.fallbackInsight}
+                  </td>
                 </tr>
               ))}
             </tbody>

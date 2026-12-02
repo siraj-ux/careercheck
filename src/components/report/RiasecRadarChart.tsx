@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RiasecLetter, RIASEC_TYPES } from '@/config/scoring';
+import { RiasecLetter } from '@/config/scoring';
 import { Table, Eye } from 'lucide-react';
+import { useLanguage } from '@/components/common/LanguageProvider';
+import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
 
 interface RiasecRadarChartProps {
   scores: Record<RiasecLetter, number>;
@@ -11,6 +13,8 @@ interface RiasecRadarChartProps {
 
 export function RiasecRadarChart({ scores, topLetters }: RiasecRadarChartProps) {
   const [viewAsTable, setViewAsTable] = useState(false);
+  const { language } = useLanguage();
+  const t = UI_TRANSLATIONS[language].riasec;
 
   const letters: RiasecLetter[] = ['R', 'I', 'A', 'S', 'E', 'C'];
   const size = 320;
@@ -44,26 +48,26 @@ export function RiasecRadarChart({ scores, topLetters }: RiasecRadarChartProps) 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-            Holland Code Assessment
+            {t.badge}
           </div>
-          <h3 className="text-lg font-bold text-zinc-950">RIASEC Interest Profile</h3>
+          <h3 className="text-lg font-bold text-zinc-950">{t.title}</h3>
         </div>
 
         <button
           type="button"
           onClick={() => setViewAsTable(!viewAsTable)}
           className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 active:scale-95 transition-all self-start sm:self-auto"
-          aria-label={viewAsTable ? 'Switch to radar chart view' : 'Switch to accessible table view'}
+          aria-label={viewAsTable ? t.viewAsChart : t.viewAsTable}
         >
           {viewAsTable ? (
             <>
               <Eye className="h-3.5 w-3.5 text-indigo-600" />
-              <span>View as Radar Chart</span>
+              <span>{t.viewAsChart}</span>
             </>
           ) : (
             <>
               <Table className="h-3.5 w-3.5 text-indigo-600" />
-              <span>View as Table</span>
+              <span>{t.viewAsTable}</span>
             </>
           )}
         </button>
@@ -75,15 +79,15 @@ export function RiasecRadarChart({ scores, topLetters }: RiasecRadarChartProps) 
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-zinc-200 text-zinc-500 font-semibold uppercase tracking-wider">
-                <th className="py-2.5 px-3">Letter</th>
-                <th className="py-2.5 px-3">Dimension</th>
-                <th className="py-2.5 px-3 text-right">Score</th>
-                <th className="py-2.5 px-3">Focus Strengths</th>
+                <th className="py-2.5 px-3">{t.colLetter}</th>
+                <th className="py-2.5 px-3">{t.colDimension}</th>
+                <th className="py-2.5 px-3 text-right">{t.colScore}</th>
+                <th className="py-2.5 px-3">{t.colStrengths}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {letters.map((letter) => {
-                const meta = RIASEC_TYPES[letter];
+                const meta = t.types[letter];
                 const score = scores[letter] || 0;
                 const isTop = topLetters.includes(letter);
                 return (
@@ -111,7 +115,7 @@ export function RiasecRadarChart({ scores, topLetters }: RiasecRadarChartProps) 
             viewBox={`0 0 ${size} ${size}`}
             className="w-full max-w-[320px] h-auto overflow-visible"
             role="img"
-            aria-label="RIASEC hexagonal radar chart"
+            aria-label={t.ariaLabel}
           >
             {/* Concentric grid polygons */}
             {gridLevels.map((lvl) => {
@@ -188,7 +192,7 @@ export function RiasecRadarChart({ scores, topLetters }: RiasecRadarChartProps) 
                       isTop ? 'font-bold fill-indigo-700' : 'font-medium fill-zinc-600'
                     }`}
                   >
-                    {RIASEC_TYPES[letter].name} ({score}%)
+                    {t.types[letter].name} ({score}%)
                   </text>
                 </g>
               );
@@ -197,13 +201,13 @@ export function RiasecRadarChart({ scores, topLetters }: RiasecRadarChartProps) 
 
           {/* Top 3 Legend Chips */}
           <div className="flex flex-wrap items-center justify-center gap-2 mt-4 pt-3 border-t border-zinc-100 w-full text-xs">
-            <span className="text-zinc-600 font-medium">Top Dimensions:</span>
+            <span className="text-zinc-600 font-medium">{t.topDimensions}</span>
             {topLetters.map((l, idx) => (
               <span
                 key={l}
                 className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200/60 px-2.5 py-0.5 font-semibold text-indigo-700 text-xs"
               >
-                <span className="font-mono">#{idx + 1}</span> {RIASEC_TYPES[l].name} ({scores[l]}%)
+                <span className="font-mono">#{idx + 1}</span> {t.types[l].name} ({scores[l]}%)
               </span>
             ))}
           </div>
