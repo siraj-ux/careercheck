@@ -96,14 +96,75 @@ export function useRazorpay() {
       setLoading(true);
       setError(null);
 
-      if (!TENANT_ID) {
-        const msg = "VITE_TENANT_ID is not set. Add it to your .env file.";
-        setError(msg);
-        setLoading(false);
-        return { status: "failure", error: msg };
-      }
-
       try {
+        // Check server-side payment config (`test_payment` env flag)
+        let isTestPayment =
+          typeof process !== "undefined" &&
+          (process.env.NEXT_PUBLIC_test_payment?.trim().toLowerCase() === "true" ||
+            process.env.NEXT_PUBLIC_TEST_PAYMENT?.trim().toLowerCase() === "true");
+
+        try {
+          const configRes = await fetch("/api/payments/config", { cache: "no-store" });
+          if (configRes.ok) {
+            const configData = await configRes.json();
+            if (typeof configData?.testPayment === "boolean") {
+              isTestPayment = configData.testPayment;
+            }
+          }
+        } catch {
+          // Fall back to standard Razorpay flow if config check fails
+        }
+
+        // If `test_payment=true`, bypass Razorpay redirect/checkout and mark order paid locally
+        if (isTestPayment) {
+          const localOrderRes = await fetch("/api/payments/create-order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+          });
+
+          if (!localOrderRes.ok) {
+            const err = await localOrderRes.json().catch(() => ({ error: "Order creation failed" }));
+            throw new Error(err.error || err.message || `HTTP ${localOrderRes.status}`);
+          }
+
+          const localOrder = await localOrderRes.json();
+          const randomSuffix =
+            typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID().replace(/-/g, "").slice(0, 12)
+              : `${Date.now()}`;
+          const testPaymentId = `pay_test_${randomSuffix}`;
+
+          const verifyRes = await fetch("/api/payments/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              razorpay_order_id: localOrder.orderId,
+              razorpay_payment_id: testPaymentId,
+              razorpay_signature: "test_payment_bypass",
+              testPayment: true,
+            }),
+          });
+
+          const verifyData = await verifyRes.json().catch(() => ({}));
+          if (!verifyRes.ok || !verifyData.success) {
+            throw new Error(verifyData.error || "Test payment verification failed");
+          }
+
+          setLoading(false);
+          return {
+            status: "success",
+            paymentId: testPaymentId,
+            orderId: localOrder.orderId,
+          };
+        }
+
+        if (!TENANT_ID) {
+          const msg = "VITE_TENANT_ID is not set. Add it to your .env file.";
+          setError(msg);
+          setLoading(false);
+          return { status: "failure", error: msg };
+        }
+
         // 1. Load Razorpay checkout script
         const scriptLoaded = await loadRazorpayScript();
         if (!scriptLoaded) throw new Error("Failed to load Razorpay SDK");

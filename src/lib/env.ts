@@ -8,6 +8,10 @@ const envSchema = z.object({
     .string()
     .default('true')
     .transform((val) => val === 'true'),
+  test_payment: z
+    .string()
+    .optional()
+    .transform((val) => val?.trim().toLowerCase() === 'true'),
   APP_URL: z.string().url().default('http://localhost:3000'),
   FAST2SMS_API_KEY: z.string().optional(),
   FAST2SMS_OTP_ID: z.string().optional(),

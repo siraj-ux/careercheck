@@ -4,6 +4,7 @@ import { db } from '@/server/db/client';
 import { getCurrentUser } from '@/server/auth/session';
 import { payments } from '@/server/db/schema/payments';
 import { PRICING_PLANS } from '@/config/pricing';
+import { isPaymentRateLimited, isTestPaymentEnabled } from '@/server/payments/testPayment';
 
 export async function POST() {
   try {
@@ -12,16 +13,21 @@ export async function POST() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (await isPaymentRateLimited(user.id)) {
+      return NextResponse.json({ error: 'Too many payment attempts. Please try again in a minute.' }, { status: 429 });
+    }
+
     const planConfig = PRICING_PLANS.career_plan;
     const amount = planConfig.pricePaise; // 149900 paise = ₹1,499
     const currency = planConfig.currency;
 
+    const testPayment = isTestPaymentEnabled();
     const rzpKeyId = process.env.RAZORPAY_KEY_ID;
     const rzpSecret = process.env.RAZORPAY_KEY_SECRET;
 
     let orderId: string;
 
-    if (rzpKeyId && rzpSecret) {
+    if (!testPayment && rzpKeyId && rzpSecret) {
       // Live or test-mode call to Razorpay Orders API
       const auth = Buffer.from(`${rzpKeyId}:${rzpSecret}`).toString('base64');
       const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
@@ -72,6 +78,7 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
+      testPayment,
       orderId,
       amount,
       currency,
