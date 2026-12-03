@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Calendar,
+  User,
   UserCheck,
   AlertCircle,
   RefreshCw,
@@ -21,6 +22,7 @@ function ConsentContent() {
   const redirectParam = searchParams.get('redirect') || '/onboarding/profile';
 
   // Form state
+  const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [parentPhone, setParentPhone] = useState('');
   const parentCountryCode = '+91';
@@ -41,10 +43,12 @@ function ConsentContent() {
           router.replace('/admin');
         } else if (data.user.role === 'consultant') {
           router.replace('/consultant');
-        } else if (data.user.dob) {
-          // User already completed DOB/Consent
+        } else if (data.user.dob && data.user.name) {
+          // User already completed Name, DOB & Consent
           router.replace(redirectParam);
         } else {
+          if (data.user.name) setName(data.user.name);
+          if (data.user.dob) setDob(data.user.dob);
           setCheckingAuth(false);
         }
       })
@@ -79,6 +83,12 @@ function ConsentContent() {
     e.preventDefault();
     setError(null);
 
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+
     if (!dob) {
       setError('Please select your date of birth.');
       return;
@@ -112,6 +122,7 @@ function ConsentContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          name: trimmedName,
           dob,
           parentPhone: fullParentPhone,
           consentGiven: isMinor ? consentGiven : true,
@@ -169,10 +180,10 @@ function ConsentContent() {
                   <span>Profile Setup</span>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950">
-                  Date of Birth & Consent
+                  Your Name, Date of Birth & Consent
                 </h1>
                 <p className="text-sm text-zinc-600 leading-relaxed">
-                  We use your date of birth to calibrate test questions for your age group and ensure privacy compliance.
+                  Tell us your name and date of birth so we can personalize your report, calibrate questions for your age group, and ensure privacy compliance.
                 </p>
               </div>
 
@@ -184,6 +195,27 @@ function ConsentContent() {
               )}
 
               <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+                {/* Student Full Name */}
+                <div>
+                  <label htmlFor="student-name-input" className="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-2">
+                    Student Full Name
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="student-name-input"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Enter your full name"
+                      className="w-full px-4 py-3.5 pr-11 text-base font-medium rounded-2xl border border-zinc-300 text-zinc-900 bg-white placeholder:text-zinc-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition-all shadow-2xs"
+                    />
+                    <User className="absolute right-4 top-4 h-5 w-5 text-zinc-400 pointer-events-none" />
+                  </div>
+                </div>
+
                 {/* Date of Birth Picker */}
                 <div>
                   <label htmlFor="dob-input" className="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-2">
@@ -281,6 +313,7 @@ function ConsentContent() {
                   type="submit"
                   disabled={
                     loading ||
+                    name.trim().length < 2 ||
                     !dob ||
                     (isMinor && (!consentGiven || parentPhone.replace(/\D/g, '').length < 10))
                   }

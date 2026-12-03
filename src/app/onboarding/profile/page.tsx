@@ -130,7 +130,7 @@ function ProfileIntakeContent() {
           router.replace('/consultant');
           return;
         }
-        if (!data.user.dob) {
+        if (!data.user.dob || !data.user.name) {
           router.replace('/auth/consent?redirect=/onboarding/profile');
           return;
         }

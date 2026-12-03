@@ -28,7 +28,7 @@ export function TakeFreeTestCta({
             if (label === 'Take the free test') {
               setButtonLabel('Go to Dashboard');
             }
-          } else if (!data.user.dob) {
+          } else if (!data.user.dob || !data.user.name) {
             setTargetHref('/auth/consent?redirect=/onboarding/profile');
           } else {
             setTargetHref('/onboarding/profile');

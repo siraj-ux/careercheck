@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { getCurrentUser, recordDobAndConsent, isUserUnder18 } from '@/server/auth/session';
 
 const consentSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Please enter your full name (at least 2 characters)')
+    .max(100, 'Name must be 100 characters or fewer'),
   dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'DOB must be in YYYY-MM-DD format'),
   parentPhone: z.string().optional(),
   consentGiven: z.boolean().optional(),
@@ -25,7 +30,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { dob, parentPhone, consentGiven } = parsed.data;
+    const { name, dob, parentPhone, consentGiven } = parsed.data;
     const isMinor = isUserUnder18(dob);
 
     if (isMinor) {
@@ -45,6 +50,7 @@ export async function POST(req: Request) {
 
     const result = await recordDobAndConsent({
       userId: user.id,
+      name,
       dob,
       parentPhone,
     });

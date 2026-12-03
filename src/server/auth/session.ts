@@ -288,8 +288,8 @@ export async function verifyOtpAndLogin(
 
   await createSession(existingUser.id, 'mobile-web');
 
-  // Only students undergo DPDP Act parental consent / DOB requirement
-  const requiresConsent = existingUser.role === 'student' && !existingUser.dob;
+  // Only students undergo DPDP Act parental consent / Name + DOB requirement
+  const requiresConsent = existingUser.role === 'student' && (!existingUser.dob || !existingUser.name);
 
   let redirectUrl = '/dashboard';
   if (existingUser.role === 'admin') {
@@ -339,12 +339,19 @@ export function isUserUnder18(dobString: string): boolean {
 export async function recordDobAndConsent(params: {
   userId: string;
   dob: string;
+  name?: string;
   parentPhone?: string;
   policyVersion?: string;
 }): Promise<{ success: boolean; isMinor: boolean }> {
-  const { userId, dob, parentPhone, policyVersion = 'v1.0' } = params;
+  const { userId, dob, name, parentPhone, policyVersion = 'v1.0' } = params;
+  const trimmedName = name?.trim();
   const isMinor = isUserUnder18(dob);
   const now = new Date().toISOString();
+  const userUpdate = {
+    dob,
+    ...(trimmedName ? { name: trimmedName } : {}),
+    updatedAt: now,
+  };
 
   if (isMinor) {
     if (!parentPhone || parentPhone.trim().length < 8) {
@@ -361,12 +368,12 @@ export async function recordDobAndConsent(params: {
       });
 
       await tx.update(users)
-        .set({ dob, updatedAt: now })
+        .set(userUpdate)
         .where(eq(users.id, userId));
     });
   } else {
     await db.update(users)
-      .set({ dob, updatedAt: now })
+      .set(userUpdate)
       .where(eq(users.id, userId));
   }
 
