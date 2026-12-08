@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
 
 interface TakeFreeTestCtaProps {
   className?: string;
@@ -28,7 +29,7 @@ export function TakeFreeTestCta({
             if (label === 'Take the free test') {
               setButtonLabel('Go to Dashboard');
             }
-          } else if (!data.user.dob || !data.user.name) {
+          } else if (needsStudentIdentityPrompt(data.user)) {
             setTargetHref('/auth/consent?redirect=/onboarding/profile');
           } else {
             setTargetHref('/onboarding/profile');

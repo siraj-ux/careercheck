@@ -15,6 +15,7 @@ import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageDropdown } from '@/components/common/LanguageDropdown';
 import { useLanguage } from '@/components/common/LanguageProvider';
 import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
+import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
 
 function SectionBreakContent() {
   const router = useRouter();
@@ -53,7 +54,7 @@ function SectionBreakContent() {
           router.replace('/consultant');
           return;
         }
-        if (!data.user.dob) {
+        if (needsStudentIdentityPrompt(data.user)) {
           router.replace(`/auth/consent?redirect=${encodeURIComponent(`/test/section-break?sessionId=${sessionId}&section=${finishedSection}`)}`);
           return;
         }

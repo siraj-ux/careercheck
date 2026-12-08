@@ -14,6 +14,7 @@ import { LanguageDropdown } from '@/components/common/LanguageDropdown';
 import { useLanguage } from '@/components/common/LanguageProvider';
 import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
 import { getLocalizedQuestion } from '@/lib/i18n/questions';
+import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
 
 interface Question {
   id: string;
@@ -216,7 +217,7 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
           router.replace('/consultant');
           return;
         }
-        if (!data.user.dob) {
+        if (needsStudentIdentityPrompt(data.user)) {
           router.replace(`/auth/consent?redirect=${encodeURIComponent(`/test/${sessionId}`)}`);
           return;
         }

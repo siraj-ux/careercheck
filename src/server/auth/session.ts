@@ -5,6 +5,14 @@ import { db } from '@/server/db/client';
 import { users, authSessions, studentProfiles, consentRecords } from '@/server/db/schema/users';
 import { otpCodes } from '@/server/db/schema/system';
 import { sendFast2SmsOtp } from '@/server/sms/fast2sms';
+import {
+  EducationLevel,
+  RegisteringAs,
+  SignupData,
+  needsStudentIdentityPrompt,
+  normalizeOptionalDob,
+  normalizeOptionalPlace,
+} from '@/lib/auth/signupSchema';
 
 const COOKIE_NAME = 'cc_session';
 const SESSION_EXPIRY_DAYS = 30;
@@ -24,6 +32,10 @@ export interface SessionUser {
   level: 'UG' | 'PG' | null;
   plan: 'free' | 'paid';
   dob: string | null;
+  place?: string | null;
+  registeringAs?: RegisteringAs | null;
+  educationLevel?: EducationLevel | null;
+  currentClass?: number | null;
 }
 
 /**
@@ -93,6 +105,10 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       level: session.user.level as 'UG' | 'PG' | null,
       plan: session.user.plan as 'free' | 'paid',
       dob: session.user.dob,
+      place: session.user.place,
+      registeringAs: session.user.registeringAs as RegisteringAs | null,
+      educationLevel: session.user.educationLevel as EducationLevel | null,
+      currentClass: session.user.currentClass,
     };
   } catch {
     return null;
@@ -200,7 +216,8 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
  */
 export async function verifyOtpAndLogin(
   phone: string,
-  code: string
+  code: string,
+  signupData?: SignupData
 ): Promise<{
   success: boolean;
   error?: string;
@@ -263,13 +280,23 @@ export async function verifyOtpAndLogin(
   if (!existingUser) {
     const userId = crypto.randomUUID();
     const now = new Date().toISOString();
+    const normalizedPlace = signupData ? normalizeOptionalPlace(signupData.place) : null;
+    const normalizedDob = signupData ? normalizeOptionalDob(signupData.dob) : null;
+    const ugCourse = signupData?.educationLevel === 'UG' ? signupData.course ?? null : null;
+
     await db.transaction(async (tx) => {
       await tx.insert(users).values({
         id: userId,
         phone,
         role: 'student',
         plan: 'free',
-        dob: null,
+        name: signupData ? signupData.name.trim() : null,
+        level: signupData?.educationLevel === 'School' ? 'UG' : null,
+        dob: normalizedDob,
+        place: normalizedPlace,
+        registeringAs: signupData ? signupData.registeringAs : null,
+        educationLevel: signupData ? signupData.educationLevel : null,
+        currentClass: signupData ? signupData.currentClass : null,
         createdAt: now,
         updatedAt: now,
       });
@@ -277,6 +304,7 @@ export async function verifyOtpAndLogin(
       await tx.insert(studentProfiles).values({
         id: crypto.randomUUID(),
         userId,
+        ...(ugCourse ? { pgDegree: ugCourse } : {}),
         createdAt: now,
         updatedAt: now,
       });
@@ -284,12 +312,59 @@ export async function verifyOtpAndLogin(
 
     const [createdUser] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     existingUser = createdUser!;
+  } else if (signupData && existingUser.role === 'student') {
+    // Allow completing or updating student signup fields once OTP ownership is verified
+    const now = new Date().toISOString();
+    const normalizedPlace = normalizeOptionalPlace(signupData.place);
+    const normalizedDob = normalizeOptionalDob(signupData.dob);
+    const ugCourse = signupData.educationLevel === 'UG' ? signupData.course ?? null : null;
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({
+          name: signupData.name.trim(),
+          ...(normalizedDob !== null ? { dob: normalizedDob } : {}),
+          place: normalizedPlace,
+          registeringAs: signupData.registeringAs,
+          educationLevel: signupData.educationLevel,
+          currentClass: signupData.currentClass,
+          ...(signupData.educationLevel === 'School' && !existingUser!.level ? { level: 'UG' } : {}),
+          updatedAt: now,
+        })
+        .where(eq(users.id, existingUser!.id));
+
+      if (ugCourse) {
+        const [profile] = await tx
+          .select({ id: studentProfiles.id })
+          .from(studentProfiles)
+          .where(eq(studentProfiles.userId, existingUser!.id))
+          .limit(1);
+        if (profile) {
+          await tx
+            .update(studentProfiles)
+            .set({ pgDegree: ugCourse, updatedAt: now })
+            .where(eq(studentProfiles.id, profile.id));
+        } else {
+          await tx.insert(studentProfiles).values({
+            id: crypto.randomUUID(),
+            userId: existingUser!.id,
+            pgDegree: ugCourse,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+      }
+    });
+
+    const [refetchedUser] = await db.select().from(users).where(eq(users.id, existingUser.id)).limit(1);
+    existingUser = refetchedUser!;
   }
 
   await createSession(existingUser.id, 'mobile-web');
 
-  // Only students undergo DPDP Act parental consent / Name + DOB requirement
-  const requiresConsent = existingUser.role === 'student' && (!existingUser.dob || !existingUser.name);
+  // Only students without completed signup identity require the fallback Name/DOB consent step
+  const requiresConsent = needsStudentIdentityPrompt(existingUser);
 
   let redirectUrl = '/dashboard';
   if (existingUser.role === 'admin') {
@@ -298,7 +373,7 @@ export async function verifyOtpAndLogin(
     redirectUrl = '/consultant';
   } else if (requiresConsent) {
     redirectUrl = '/auth/consent';
-  } else if (isNewUser) {
+  } else if (isNewUser || signupData) {
     redirectUrl = '/onboarding/profile';
   }
 
@@ -315,6 +390,10 @@ export async function verifyOtpAndLogin(
       level: existingUser.level as 'UG' | 'PG' | null,
       plan: existingUser.plan as 'free' | 'paid',
       dob: existingUser.dob,
+      place: existingUser.place,
+      registeringAs: existingUser.registeringAs as RegisteringAs | null,
+      educationLevel: existingUser.educationLevel as EducationLevel | null,
+      currentClass: existingUser.currentClass,
     },
   };
 }

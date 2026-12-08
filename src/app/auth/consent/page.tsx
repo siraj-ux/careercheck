@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AuthReassurancePanel } from '@/components/auth/AuthReassurancePanel';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
 
 function ConsentContent() {
   const router = useRouter();
@@ -43,8 +44,8 @@ function ConsentContent() {
           router.replace('/admin');
         } else if (data.user.role === 'consultant') {
           router.replace('/consultant');
-        } else if (data.user.dob && data.user.name) {
-          // User already completed Name, DOB & Consent
+        } else if (!needsStudentIdentityPrompt(data.user)) {
+          // User already completed signup / Name, DOB & Consent
           router.replace(redirectParam);
         } else {
           if (data.user.name) setName(data.user.name);

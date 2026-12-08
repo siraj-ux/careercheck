@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sendOtp, verifyOtpAndLogin } from '@/server/auth/session';
+import { signupDataSchema, SignupData } from '@/lib/auth/signupSchema';
 
 const sendOtpSchema = z.object({
   phone: z.string().regex(/^\+?[1-9]\d{7,14}$/, 'Invalid phone number format'),
+  signupData: signupDataSchema.optional(),
 });
 
 const verifyOtpSchema = z.object({
   phone: z.string().regex(/^\+?[1-9]\d{7,14}$/, 'Invalid phone number format'),
   code: z.string().length(6, 'OTP must be 6 digits'),
+  signupData: signupDataSchema.optional(),
 });
 
 export async function POST(req: Request) {
@@ -19,8 +22,14 @@ export async function POST(req: Request) {
     if (action === 'send') {
       const parsed = sendOtpSchema.safeParse(body);
       if (!parsed.success) {
+        const firstSignupErr = parsed.error.issues.find((i) => i.path[0] === 'signupData')?.message;
         return NextResponse.json(
-          { success: false, error: 'Please enter a valid phone number with country code (e.g. +91 98765 43210)' },
+          {
+            success: false,
+            error:
+              firstSignupErr ||
+              'Please enter a valid phone number with country code (e.g. +91 98765 43210)',
+          },
           { status: 400 }
         );
       }
@@ -34,9 +43,14 @@ export async function POST(req: Request) {
     if (action === 'verify') {
       const parsed = verifyOtpSchema.safeParse(body);
       if (!parsed.success) {
-        return NextResponse.json({ success: false, error: 'Please enter a valid 6-digit code' }, { status: 400 });
+        const firstSignupErr = parsed.error.issues.find((i) => i.path[0] === 'signupData')?.message;
+        return NextResponse.json(
+          { success: false, error: firstSignupErr || 'Please enter a valid 6-digit code' },
+          { status: 400 }
+        );
       }
-      const result = await verifyOtpAndLogin(parsed.data.phone, parsed.data.code);
+      const signupPayload: SignupData | undefined = parsed.data.signupData;
+      const result = await verifyOtpAndLogin(parsed.data.phone, parsed.data.code, signupPayload);
       if (!result.success) {
         return NextResponse.json(result, { status: 400 });
       }

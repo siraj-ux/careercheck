@@ -14,6 +14,7 @@ import {
   Edit3,
   Lock,
 } from 'lucide-react';
+import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
 
 type LevelType = 'UG' | 'PG';
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -130,7 +131,7 @@ function ProfileIntakeContent() {
           router.replace('/consultant');
           return;
         }
-        if (!data.user.dob || !data.user.name) {
+        if (needsStudentIdentityPrompt(data.user)) {
           router.replace('/auth/consent?redirect=/onboarding/profile');
           return;
         }

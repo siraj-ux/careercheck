@@ -10,6 +10,10 @@ export const users = pgTable(
     level: text('level', { enum: ['UG', 'PG'] }),
     plan: text('plan', { enum: ['free', 'paid'] }).notNull().default('free'),
     dob: text('dob'), // ISO-8601 date string (YYYY-MM-DD)
+    place: text('place'),
+    registeringAs: text('registering_as', { enum: ['student', 'parent'] }),
+    educationLevel: text('education_level', { enum: ['School', 'UG'] }),
+    currentClass: integer('current_class'), // Standard (1-12) for School, or Current Year (1-4) for UG
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },

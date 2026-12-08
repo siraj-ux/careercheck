@@ -16,6 +16,7 @@ import {
 import { LanguageDropdown } from '@/components/common/LanguageDropdown';
 import { useLanguage } from '@/components/common/LanguageProvider';
 import { UI_TRANSLATIONS } from '@/lib/i18n/ui';
+import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
 
 function TestIntroContent() {
   const router = useRouter();
@@ -42,7 +43,7 @@ function TestIntroContent() {
           router.replace('/consultant');
           return;
         }
-        if (!data.user.dob) {
+        if (needsStudentIdentityPrompt(data.user)) {
           router.replace('/auth/consent?redirect=/test/intro');
           return;
         }
