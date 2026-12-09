@@ -15,7 +15,10 @@ import {
 import { AuthReassurancePanel } from '@/components/auth/AuthReassurancePanel';
 import { OtpVerifyStep } from '@/components/auth/OtpVerifyStep';
 import { BrandLogo } from '@/components/common/BrandLogo';
-import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
+import {
+  extractTenDigitPhone,
+  needsStudentIdentityPrompt,
+} from '@/lib/auth/signupSchema';
 
 function AuthContent() {
   const router = useRouter();
@@ -31,7 +34,7 @@ function AuthContent() {
   // Phone state
   const countryCode = '+91';
   const [phoneNumber, setPhoneNumber] = useState(() =>
-    prefillPhoneParam.replace(/^\+?91/, '').replace(/\D/g, '').slice(-10)
+    extractTenDigitPhone(prefillPhoneParam)
   );
   const [sendViaWhatsapp, setSendViaWhatsapp] = useState(false);
 
@@ -90,6 +93,18 @@ function AuthContent() {
         }),
       });
       const data = await res.json();
+
+      if (res.status === 404 || data.notRegistered) {
+        const query = new URLSearchParams({
+          phone: digitsOnly.slice(-10),
+          notRegistered: '1',
+        });
+        if (explicitRedirect) {
+          query.set('redirect', explicitRedirect);
+        }
+        router.replace(`/signup?${query.toString()}`);
+        return;
+      }
 
       if (!res.ok || !data.success) {
         setError(data.error || 'Failed to send verification code. Please try again.');

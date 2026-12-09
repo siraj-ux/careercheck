@@ -15,6 +15,7 @@ import { LandingHeader } from '@/components/landing/LandingHeader';
 import { ReportPreview } from '@/components/landing/ReportPreview';
 import { LandingFaq } from '@/components/landing/LandingFaq';
 import { TakeFreeTestCta } from '@/components/landing/TakeFreeTestCta';
+import { HideIfTestCompleted } from '@/components/landing/HideIfTestCompleted';
 import { HomePricingSection } from '@/components/landing/HomePricingSection';
 import { BrandLogo } from '@/components/common/BrandLogo';
 
@@ -189,27 +190,31 @@ export default function LandingPage() {
 
               {/* Right Column: Outline Cards from Page 7 */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 w-full lg:w-auto">
-                <Link
-                  href="/auth?redirect=/onboarding/profile"
-                  className="rounded-2xl border-2 border-white/40 bg-white/10 backdrop-blur-md px-5 py-4 text-center hover:bg-white/20 hover:border-white transition-all hover:scale-102 shadow-xs group"
-                >
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">Stream & Exam</div>
-                  <div className="text-base font-extrabold text-white mt-1 group-hover:text-emerald-200 transition-colors">
-                    Academic Courses
-                  </div>
-                  <div className="text-xs text-white/70 mt-1">CUET, JEE, NEET, Law</div>
-                </Link>
+                <HideIfTestCompleted>
+                  <Link
+                    href="/auth?redirect=/onboarding/profile"
+                    className="rounded-2xl border-2 border-white/40 bg-white/10 backdrop-blur-md px-5 py-4 text-center hover:bg-white/20 hover:border-white transition-all hover:scale-102 shadow-xs group"
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">Stream & Exam</div>
+                    <div className="text-base font-extrabold text-white mt-1 group-hover:text-emerald-200 transition-colors">
+                      Academic Courses
+                    </div>
+                    <div className="text-xs text-white/70 mt-1">CUET, JEE, NEET, Law</div>
+                  </Link>
+                </HideIfTestCompleted>
 
-                <Link
-                  href="/auth?redirect=/onboarding/profile"
-                  className="rounded-2xl border-2 border-white/40 bg-white/10 backdrop-blur-md px-5 py-4 text-center hover:bg-white/20 hover:border-white transition-all hover:scale-102 shadow-xs group"
-                >
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">New-Age Domains</div>
-                  <div className="text-base font-extrabold text-white mt-1 group-hover:text-emerald-200 transition-colors">
-                    NON - Academic Courses
-                  </div>
-                  <div className="text-xs text-white/70 mt-1">Design, Media, Tech, AI</div>
-                </Link>
+                <HideIfTestCompleted>
+                  <Link
+                    href="/auth?redirect=/onboarding/profile"
+                    className="rounded-2xl border-2 border-white/40 bg-white/10 backdrop-blur-md px-5 py-4 text-center hover:bg-white/20 hover:border-white transition-all hover:scale-102 shadow-xs group"
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">New-Age Domains</div>
+                    <div className="text-base font-extrabold text-white mt-1 group-hover:text-emerald-200 transition-colors">
+                      NON - Academic Courses
+                    </div>
+                    <div className="text-xs text-white/70 mt-1">Design, Media, Tech, AI</div>
+                  </Link>
+                </HideIfTestCompleted>
 
                 <Link
                   href="/consultant"
@@ -350,15 +355,17 @@ export default function LandingPage() {
                   </ul>
                 </div>
 
-                <div className="mt-8 pt-6 border-t border-zinc-200/80">
-                  <Link
-                    href="/onboarding/profile?level=UG"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 transition-all"
-                  >
-                    Start UG Assessment
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
+                <HideIfTestCompleted>
+                  <div className="mt-8 pt-6 border-t border-zinc-200/80">
+                    <Link
+                      href="/onboarding/profile?level=UG"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 transition-all"
+                    >
+                      Start UG Assessment
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </HideIfTestCompleted>
               </div>
 
               {/* Postgraduate Card */}
@@ -385,15 +392,17 @@ export default function LandingPage() {
                   </ul>
                 </div>
 
-                <div className="mt-8 pt-6 border-t border-zinc-200/80">
-                  <Link
-                    href="/onboarding/profile?level=PG"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-zinc-900 px-6 py-3.5 text-sm font-semibold text-white shadow-xs hover:bg-black transition-all"
-                  >
-                    Start PG Assessment
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
+                <HideIfTestCompleted>
+                  <div className="mt-8 pt-6 border-t border-zinc-200/80">
+                    <Link
+                      href="/onboarding/profile?level=PG"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-zinc-900 px-6 py-3.5 text-sm font-semibold text-white shadow-xs hover:bg-black transition-all"
+                    >
+                      Start PG Assessment
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </HideIfTestCompleted>
               </div>
             </div>
           </div>
@@ -596,9 +605,11 @@ export default function LandingPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-6">
-              <Link href="/onboarding/profile" className="hover:text-indigo-600 transition-colors">
-                Student Assessment
-              </Link>
+              <HideIfTestCompleted>
+                <Link href="/onboarding/profile" className="hover:text-indigo-600 transition-colors">
+                  Student Assessment
+                </Link>
+              </HideIfTestCompleted>
               <a href="#paths" className="hover:text-indigo-600 transition-colors">
                 UG / PG Tracks
               </a>

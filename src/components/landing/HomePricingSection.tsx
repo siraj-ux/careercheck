@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -11,32 +11,13 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { TakeFreeTestCta } from './TakeFreeTestCta';
-
-interface SessionUser {
-  id: string;
-  name: string | null;
-  phone: string;
-  role: string;
-  plan: 'free' | 'paid';
-}
+import { useAuthSession } from '@/hooks/useAuthSession';
 
 export function HomePricingSection() {
-  const [user, setUser] = useState<SessionUser | null>(null);
-
-  useEffect(() => {
-    fetch('/api/auth/session')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.user) {
-          setUser(data.user);
-        } else {
-          setUser(null);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const { user } = useAuthSession();
 
   const isPaid = user?.plan === 'paid';
+  const hasCompletedTest = Boolean(user?.hasCompletedTest);
 
   return (
     <section id="pricing" className="py-20 bg-zinc-50/50 border-t border-zinc-200/80">
@@ -143,7 +124,7 @@ export function HomePricingSection() {
             </div>
 
             <div className="mt-8 pt-6 border-t border-zinc-100">
-              {isPaid ? (
+              {isPaid || hasCompletedTest ? (
                 <Link
                   href="/report"
                   className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-6 py-3 text-xs font-bold text-zinc-800 hover:bg-zinc-50 transition-colors"

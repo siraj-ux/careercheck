@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
+import { useAuthSession } from '@/hooks/useAuthSession';
 
 interface TakeFreeTestCtaProps {
   className?: string;
@@ -16,28 +16,27 @@ export function TakeFreeTestCta({
   variant = 'hero',
   label = 'Take the free test',
 }: TakeFreeTestCtaProps) {
-  const [targetHref, setTargetHref] = useState('/auth?redirect=/onboarding/profile');
-  const [buttonLabel, setButtonLabel] = useState(label);
+  const { user } = useAuthSession();
 
-  useEffect(() => {
-    fetch('/api/auth/session')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.user) {
-          if (data.user.plan === 'paid') {
-            setTargetHref('/dashboard');
-            if (label === 'Take the free test') {
-              setButtonLabel('Go to Dashboard');
-            }
-          } else if (needsStudentIdentityPrompt(data.user)) {
-            setTargetHref('/auth/consent?redirect=/onboarding/profile');
-          } else {
-            setTargetHref('/onboarding/profile');
-          }
-        }
-      })
-      .catch(() => {});
-  }, [label]);
+  if (user?.hasCompletedTest) {
+    return null;
+  }
+
+  let targetHref = '/auth?redirect=/onboarding/profile';
+  let buttonLabel = label;
+
+  if (user) {
+    if (user.plan === 'paid') {
+      targetHref = '/dashboard';
+      if (label === 'Take the free test') {
+        buttonLabel = 'Go to Dashboard';
+      }
+    } else if (needsStudentIdentityPrompt(user)) {
+      targetHref = '/auth/consent?redirect=/onboarding/profile';
+    } else {
+      targetHref = '/onboarding/profile';
+    }
+  }
 
   if (variant === 'pricing') {
     return (

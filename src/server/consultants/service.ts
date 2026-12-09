@@ -4,7 +4,7 @@ import { db } from '@/server/db/client';
 import { users, studentProfiles } from '@/server/db/schema/users';
 import { consultants, sessions, notes } from '@/server/db/schema/consultants';
 import { careerMatches } from '@/server/db/schema/careers';
-import { results } from '@/server/db/schema/tests';
+import { results, testSessions } from '@/server/db/schema/tests';
 import { roadmaps, roadmapMilestones } from '@/server/db/schema/roadmaps';
 import { auditLogs } from '@/server/db/schema/system';
 import { NotificationService } from '@/server/notifications/service';
@@ -156,7 +156,9 @@ export class ConsultantService {
           createdAt: results.createdAt,
         })
         .from(results)
-        .where(eq(results.userId, student.studentId))
+        .innerJoin(testSessions, eq(results.sessionId, testSessions.id))
+        .where(and(eq(results.userId, student.studentId), eq(testSessions.status, 'completed')))
+        .orderBy(desc(results.createdAt))
         .limit(1);
 
       const [publishedRoadmap] = await db
@@ -248,8 +250,15 @@ export class ConsultantService {
 
     const [studentUser] = await db.select().from(users).where(eq(users.id, studentId)).limit(1);
 
-    // 1. Assessment Results
-    const [result] = await db.select().from(results).where(eq(results.userId, studentId)).limit(1);
+    // 1. Assessment Results (only expose completion status when linked session is completed)
+    const [resultRow] = await db
+      .select({ result: results })
+      .from(results)
+      .innerJoin(testSessions, eq(results.sessionId, testSessions.id))
+      .where(and(eq(results.userId, studentId), eq(testSessions.status, 'completed')))
+      .orderBy(desc(results.createdAt))
+      .limit(1);
+    const result = resultRow?.result ?? null;
 
     // 2. Career Matches (engine recommendations with consultant decision states)
     const matches = await db

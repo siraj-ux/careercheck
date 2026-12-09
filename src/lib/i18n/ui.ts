@@ -99,6 +99,8 @@ export interface UiDictionary {
     unlockCta: string;
     meetConsultant: string;
     share7DayLink: string;
+    downloadPdf: string;
+    downloadPdfShort: string;
     jumpToSection: string;
     unlockChip: string;
     lockedBanner: string;
@@ -400,6 +402,8 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiDictionary> = {
       unlockCta: 'Unlock Full Career Plan (₹1,499)',
       meetConsultant: 'Meet your consultant',
       share7DayLink: 'Share with parent (7-day link)',
+      downloadPdf: 'Download Final Report (PDF)',
+      downloadPdfShort: 'Download PDF',
       jumpToSection: 'Jump to Section',
       unlockChip: 'Unlock',
       lockedBanner: 'Personality, Careers & Colleges are locked on the Free plan',
@@ -817,6 +821,8 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiDictionary> = {
       unlockCta: 'പൂർണ്ണ കരിയർ പ്ലാൻ അൺലോക്ക് ചെയ്യുക (₹1,499)',
       meetConsultant: 'കൺസൾട്ടന്റിനെ കാണുക',
       share7DayLink: 'മാതാപിതാക്കളുമായി പങ്കിടുക (7 ദിവസത്തെ ലിങ്ക്)',
+      downloadPdf: 'അന്തിമ റിപ്പോർട്ട് ഡൗൺലോഡ് ചെയ്യുക (PDF)',
+      downloadPdfShort: 'PDF ഡൗൺലോഡ്',
       jumpToSection: 'വിഭാഗത്തിലേക്ക് പോകുക',
       unlockChip: 'അൺലോക്ക്',
       lockedBanner: 'സൗജന്യ പ്ലാനിൽ വ്യക്തിത്വം, കരിയറുകൾ, കോളേജുകൾ എന്നിവ ലോക്ക് ചെയ്തിരിക്കുന്നു',
@@ -1217,6 +1223,8 @@ export const UI_TRANSLATIONS: Record<SupportedLanguage, UiDictionary> = {
       unlockCta: 'पूर्ण करियर प्लान अनलॉक करें (₹1,499)',
       meetConsultant: 'अपने काउंसलर से मिलें',
       share7DayLink: 'माता-पिता के साथ साझा करें (7-दिन लिंक)',
+      downloadPdf: 'अंतिम रिपोर्ट डाउनलोड करें (PDF)',
+      downloadPdfShort: 'PDF डाउनलोड',
       jumpToSection: 'अनुभाग पर जाएं',
       unlockChip: 'अनलॉक',
       lockedBanner: 'निःशुल्क प्लान में व्यक्तित्व, करियर और कॉलेज लॉक हैं',

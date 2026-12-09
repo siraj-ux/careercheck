@@ -36,23 +36,32 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      if (parsed.data.signupData) {
-        const [existingUser] = await db
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.phone, parsed.data.phone))
-          .limit(1);
+      const [existingUser] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.phone, parsed.data.phone))
+        .limit(1);
 
-        if (existingUser) {
-          return NextResponse.json(
-            {
-              success: false,
-              alreadyExists: true,
-              error: 'An account with this mobile number already exists. Redirecting to sign in...',
-            },
-            { status: 409 }
-          );
-        }
+      if (parsed.data.signupData && existingUser) {
+        return NextResponse.json(
+          {
+            success: false,
+            alreadyExists: true,
+            error: 'An account with this mobile number already exists. Redirecting to sign in...',
+          },
+          { status: 409 }
+        );
+      }
+
+      if (!parsed.data.signupData && !existingUser) {
+        return NextResponse.json(
+          {
+            success: false,
+            notRegistered: true,
+            error: 'No account found with this mobile number. Redirecting to sign up...',
+          },
+          { status: 404 }
+        );
       }
 
       const result = await sendOtp(parsed.data.phone);

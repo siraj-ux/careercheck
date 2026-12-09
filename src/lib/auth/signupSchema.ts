@@ -154,3 +154,9 @@ export function needsStudentIdentityPrompt(user: {
   if (user.name && user.educationLevel) return false;
   return !user.dob || !user.name;
 }
+
+/** Extracts the trailing 10 digits from a phone string (stripping +91 / separators). */
+export function extractTenDigitPhone(rawPhone?: string | null): string {
+  if (!rawPhone) return '';
+  return rawPhone.replace(/^\+?91/, '').replace(/\D/g, '').slice(-10);
+}

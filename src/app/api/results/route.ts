@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/server/auth/session';
-import { getReportDataForUser } from '@/server/scoring/service';
+import { getReportDataForUser, hasCompletedAllTestStages } from '@/server/scoring/service';
 
 export async function GET(req: NextRequest) {
   try {
@@ -20,6 +20,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const hasCompletedAllStages = await hasCompletedAllTestStages(report.sessionId);
+
     return NextResponse.json({
       success: true,
       user: {
@@ -29,6 +31,7 @@ export async function GET(req: NextRequest) {
         level: user.level,
       },
       report,
+      hasCompletedAllStages,
     });
   } catch (error) {
     console.error('Error fetching results report:', error);

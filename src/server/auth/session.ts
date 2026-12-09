@@ -5,6 +5,7 @@ import { db } from '@/server/db/client';
 import { users, authSessions, studentProfiles, consentRecords } from '@/server/db/schema/users';
 import { otpCodes } from '@/server/db/schema/system';
 import { sendFast2SmsOtp } from '@/server/sms/fast2sms';
+import { hasStudentCompletedTest } from '@/server/scoring/service';
 import {
   EducationLevel,
   RegisteringAs,
@@ -36,6 +37,7 @@ export interface SessionUser {
   registeringAs?: RegisteringAs | null;
   educationLevel?: EducationLevel | null;
   currentClass?: number | null;
+  hasCompletedTest?: boolean;
 }
 
 /**
@@ -97,6 +99,11 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 
     if (!session) return null;
 
+    const hasCompletedTest =
+      session.user.role === 'student'
+        ? await hasStudentCompletedTest(session.user.id)
+        : false;
+
     return {
       id: session.user.id,
       phone: session.user.phone,
@@ -109,6 +116,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       registeringAs: session.user.registeringAs as RegisteringAs | null,
       educationLevel: session.user.educationLevel as EducationLevel | null,
       currentClass: session.user.currentClass,
+      hasCompletedTest,
     };
   } catch {
     return null;
@@ -365,6 +373,8 @@ export async function verifyOtpAndLogin(
 
   // Only students without completed signup identity require the fallback Name/DOB consent step
   const requiresConsent = needsStudentIdentityPrompt(existingUser);
+  const hasCompletedTest =
+    existingUser.role === 'student' ? await hasStudentCompletedTest(existingUser.id) : false;
 
   let redirectUrl = '/dashboard';
   if (existingUser.role === 'admin') {
@@ -394,6 +404,7 @@ export async function verifyOtpAndLogin(
       registeringAs: existingUser.registeringAs as RegisteringAs | null,
       educationLevel: existingUser.educationLevel as EducationLevel | null,
       currentClass: existingUser.currentClass,
+      hasCompletedTest,
     },
   };
 }

@@ -7,8 +7,9 @@ import { roadmaps, roadmapMilestones } from '@/server/db/schema/roadmaps';
 import { sessions, consultants } from '@/server/db/schema/consultants';
 import { messages } from '@/server/db/schema/messages';
 import { savedColleges, colleges } from '@/server/db/schema/colleges';
-import { results } from '@/server/db/schema/tests';
+import { results, testSessions } from '@/server/db/schema/tests';
 import { payments } from '@/server/db/schema/payments';
+import { hasCompletedAllTestStages } from '@/server/scoring/service';
 
 export async function GET() {
   try {
@@ -27,12 +28,23 @@ export async function GET() {
 
     const now = new Date();
 
-    // 1. Fetch user's assessment result existence
+    // 1. Fetch user's completed full-test result existence
     const [userResult] = await db
-      .select({ id: results.id, riasecCode: results.riasecCode, createdAt: results.createdAt })
+      .select({
+        id: results.id,
+        sessionId: results.sessionId,
+        riasecCode: results.riasecCode,
+        createdAt: results.createdAt,
+      })
       .from(results)
-      .where(eq(results.userId, user.id))
+      .innerJoin(testSessions, eq(results.sessionId, testSessions.id))
+      .where(and(eq(results.userId, user.id), eq(testSessions.status, 'completed')))
+      .orderBy(desc(results.createdAt))
       .limit(1);
+
+    const hasCompletedTest = userResult
+      ? await hasCompletedAllTestStages(userResult.sessionId)
+      : false;
 
     // 2. Fetch upcoming session
     const [upcomingSession] = await db
@@ -231,8 +243,8 @@ export async function GET() {
         course: profile?.pgDegree ?? null,
       },
       planDetails,
-      hasCompletedTest: Boolean(userResult),
-      testResultSummary: userResult
+      hasCompletedTest,
+      testResultSummary: hasCompletedTest && userResult
         ? { id: userResult.id, riasecCode: userResult.riasecCode, completedAt: userResult.createdAt }
         : null,
       nextStepHero,

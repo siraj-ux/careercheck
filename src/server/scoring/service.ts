@@ -4,10 +4,12 @@ import { db } from '@/server/db/client';
 import { users, studentProfiles } from '@/server/db/schema/users';
 import {
   testSessions,
+  testSectionProgress,
   responses,
   questions,
   results,
 } from '@/server/db/schema/tests';
+import { SECTION_ORDER_UG, SECTION_ORDER_PG } from '@/lib/constants/sections';
 import { careerMatches } from '@/server/db/schema/careers';
 import { colleges } from '@/server/db/schema/colleges';
 import { courses } from '@/server/db/schema/courses';
@@ -317,15 +319,91 @@ export async function getFullReportForAdmin(userId: string): Promise<ReportPaylo
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) return null;
 
-  const [resultRecord] = await db
-    .select()
+  const resultRecord = await getCompletedResultRecord(userId);
+  if (!resultRecord) return null;
+  return buildFullReportPayload(user, resultRecord);
+}
+
+/**
+ * Retrieves the latest persisted result whose linked test session has status = 'completed'.
+ * Ensures partial or stopped mid-test sessions are not treated as completed final reports.
+ */
+export async function getCompletedResultRecord(
+  userId: string,
+  sessionId?: string | null
+): Promise<typeof results.$inferSelect | null> {
+  const condition = sessionId
+    ? and(
+        eq(results.userId, userId),
+        eq(results.sessionId, sessionId),
+        eq(testSessions.status, 'completed')
+      )
+    : and(eq(results.userId, userId), eq(testSessions.status, 'completed'));
+
+  const [row] = await db
+    .select({ result: results })
     .from(results)
-    .where(eq(results.userId, userId))
+    .innerJoin(testSessions, eq(results.sessionId, testSessions.id))
+    .where(condition)
     .orderBy(desc(results.createdAt))
     .limit(1);
 
-  if (!resultRecord) return null;
-  return buildFullReportPayload(user, resultRecord);
+  return row?.result ?? null;
+}
+
+/**
+ * Verifies whether the student completed all stages of the assessment session
+ * (status === 'completed' and every required section for UG/PG submitted when tracked).
+ */
+export async function hasCompletedAllTestStages(sessionId: string): Promise<boolean> {
+  const [session] = await db
+    .select({
+      id: testSessions.id,
+      level: testSessions.level,
+      status: testSessions.status,
+    })
+    .from(testSessions)
+    .where(eq(testSessions.id, sessionId))
+    .limit(1);
+
+  if (!session || session.status !== 'completed') {
+    return false;
+  }
+
+  const progressRows = await db
+    .select({
+      section: testSectionProgress.section,
+      submittedAt: testSectionProgress.submittedAt,
+    })
+    .from(testSectionProgress)
+    .where(eq(testSectionProgress.sessionId, session.id));
+
+  if (progressRows.length > 0) {
+    const requiredSections =
+      session.level === 'PG' ? [...SECTION_ORDER_PG] : [...SECTION_ORDER_UG];
+    const submittedSections = new Set(
+      progressRows.filter((row) => Boolean(row.submittedAt)).map((row) => row.section)
+    );
+    return requiredSections.every((sec) => submittedSections.has(sec));
+  }
+
+  const [resultRow] = await db
+    .select({ id: results.id })
+    .from(results)
+    .where(eq(results.sessionId, session.id))
+    .limit(1);
+
+  return Boolean(resultRow);
+}
+
+/**
+ * Checks whether a student user has at least one fully completed assessment session
+ * across all required test stages.
+ */
+export async function hasStudentCompletedTest(userId: string): Promise<boolean> {
+  const completedResult = await getCompletedResultRecord(userId);
+  if (!completedResult) return false;
+  return hasCompletedAllTestStages(completedResult.sessionId);
 }
 
 /**

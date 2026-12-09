@@ -22,6 +22,7 @@ import { UnlockCard } from '@/components/report/UnlockCard';
 import { ShareParentModal } from '@/components/report/ShareParentModal';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageDropdown } from '@/components/common/LanguageDropdown';
+import { DownloadReportPdfButton } from '@/components/report/DownloadReportPdfButton';
 import { useLanguage } from '@/components/common/LanguageProvider';
 import { UI_TRANSLATIONS, getLocalizedHeadlineInsight } from '@/lib/i18n/ui';
 import { ReportPayload } from '@/server/scoring/service';
@@ -38,6 +39,7 @@ function ReportContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<ReportPayload | null>(null);
+  const [hasCompletedAllStages, setHasCompletedAllStages] = useState(false);
   const [studentName, setStudentName] = useState<string>('Student');
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('interests');
@@ -60,6 +62,7 @@ function ReportContent() {
       }
 
       setReportData(data.report);
+      setHasCompletedAllStages(Boolean(data.hasCompletedAllStages));
       if (data.user?.name) {
         setStudentName(data.user.name);
       }
@@ -89,6 +92,7 @@ function ReportContent() {
             setError(data.error || 'Failed to fetch report');
           } else {
             setReportData(data.report);
+            setHasCompletedAllStages(Boolean(data.hasCompletedAllStages));
             if (data.user?.name) {
               setStudentName(data.user.name);
             }
@@ -198,6 +202,14 @@ function ReportContent() {
           <div className="flex items-center gap-2 sm:gap-3">
             <LanguageDropdown />
 
+            {hasCompletedAllStages && (
+              <DownloadReportPdfButton
+                sessionId={reportData.sessionId}
+                variant="compact"
+                label={t.downloadPdfShort}
+              />
+            )}
+
             <button
               type="button"
               onClick={() => setIsShareModalOpen(true)}
@@ -276,6 +288,15 @@ function ReportContent() {
                   <Share2 className="h-3.5 w-3.5 text-indigo-600" />
                   <span>{t.share7DayLink}</span>
                 </button>
+
+                {hasCompletedAllStages && (
+                  <DownloadReportPdfButton
+                    sessionId={reportData.sessionId}
+                    variant="secondary"
+                    label={t.downloadPdf}
+                    className="w-full py-2.5"
+                  />
+                )}
               </div>
 
               {/* Section Anchors Navigation (Desktop) */}

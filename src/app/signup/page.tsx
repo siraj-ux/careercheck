@@ -29,6 +29,7 @@ import {
   UG_COURSES,
   UG_YEARS,
   UgCourse,
+  extractTenDigitPhone,
   needsStudentIdentityPrompt,
   signupDataSchema,
 } from '@/lib/auth/signupSchema';
@@ -38,6 +39,8 @@ function SignupContent() {
   const searchParams = useSearchParams();
   const explicitRedirect = searchParams.get('redirect');
   const redirectParam = explicitRedirect || '/onboarding/profile';
+  const prefillPhoneParam = searchParams.get('phone') || '';
+  const notRegisteredNotice = searchParams.get('notRegistered') === '1';
 
   const [step, setStep] = useState<'form' | 'otp'>('form');
 
@@ -45,7 +48,9 @@ function SignupContent() {
   const [registeringAs, setRegisteringAs] = useState<RegisteringAs>('student');
   const [name, setName] = useState('');
   const countryCode = '+91';
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState(() =>
+    extractTenDigitPhone(prefillPhoneParam)
+  );
   const [dob, setDob] = useState('');
   const [educationLevel, setEducationLevel] = useState<EducationLevel | ''>('');
   const [standard, setStandard] = useState<string>('');
@@ -217,6 +222,15 @@ function SignupContent() {
                     Tell us a few details, verify your mobile number with an OTP, and start right away.
                   </p>
                 </div>
+
+                {notRegisteredNotice && !error && (
+                  <div className="mt-6 flex items-start gap-3 rounded-2xl bg-indigo-50 p-4 border border-indigo-200 text-indigo-900 text-xs sm:text-sm">
+                    <CheckCircle2 className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5" />
+                    <div>
+                      No account was found with this mobile number. Please complete your signup details below.
+                    </div>
+                  </div>
+                )}
 
                 {error && (
                   <div className="mt-6 flex items-start gap-3 rounded-2xl bg-red-50 p-4 border border-red-200 text-red-800 text-xs sm:text-sm">

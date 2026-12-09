@@ -4,7 +4,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import { users, studentProfiles } from '@/server/db/schema/users';
 import { otpCodes } from '@/server/db/schema/system';
-import { formatEducationSummary } from '@/lib/auth/signupSchema';
+import { extractTenDigitPhone, formatEducationSummary } from '@/lib/auth/signupSchema';
 
 const mockUserRef: {
   current: {
@@ -116,6 +116,23 @@ describe('Signup Existing Phone Redirect + Student Dashboard & Profile Edit', ()
     expect(loginRes.status).toBe(200);
     const loginJson = await loginRes.json();
     expect(loginJson.success).toBe(true);
+  });
+
+  it('rejects sign-in OTP send with 404 notRegistered when phone does not exist so UI redirects to /signup with phone autofill', async () => {
+    const unregisteredPhone = `+9198799${crypto.randomInt(10000, 99999)}`;
+    expect(extractTenDigitPhone(unregisteredPhone)).toHaveLength(10);
+
+    const loginSendReq = new Request('http://localhost/api/auth/otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'send', phone: unregisteredPhone }),
+    });
+
+    const res = await otpPostRoute(loginSendReq);
+    expect(res.status).toBe(404);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.notRegistered).toBe(true);
   });
 
   it('returns signup details on student dashboard and profile APIs, and supports editing on profile', async () => {
