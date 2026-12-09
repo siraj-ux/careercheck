@@ -95,10 +95,21 @@ export function LandingHeader() {
           ) : user ? (
             /* Logged in state */
             <div className="flex items-center gap-3">
-              <div className="inline-flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-700">
-                <User className="h-3.5 w-3.5 text-indigo-600" />
-                <span>{user.name || formatPhone(user.phone)}</span>
-              </div>
+              {user.role === 'student' ? (
+                <Link
+                  href="/profile"
+                  className="inline-flex items-center gap-2 rounded-full bg-zinc-100 hover:bg-zinc-200/70 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors"
+                  title="View & Edit Profile"
+                >
+                  <User className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>{user.name || formatPhone(user.phone)}</span>
+                </Link>
+              ) : (
+                <div className="inline-flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-700">
+                  <User className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>{user.name || formatPhone(user.phone)}</span>
+                </div>
+              )}
               {user.role === 'admin' ? (
                 <Link
                   href="/admin"

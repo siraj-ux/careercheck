@@ -17,12 +17,17 @@ import {
   Download,
   ShieldCheck,
   Trash2,
+  User,
+  Edit3,
+  MapPin,
+  GraduationCap,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { ChatDrawer } from '@/components/chat/ChatDrawer';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { formatEducationSummary } from '@/lib/auth/signupSchema';
 
 interface Milestone {
   id: string;
@@ -38,8 +43,15 @@ interface DashboardState {
   user: {
     id: string;
     name: string;
+    phone?: string;
     plan: 'free' | 'paid';
     level: string | null;
+    dob?: string | null;
+    place?: string | null;
+    registeringAs?: 'student' | 'parent' | null;
+    educationLevel?: 'School' | 'UG' | null;
+    currentClass?: number | null;
+    course?: string | null;
   };
   planDetails?: {
     name: string;
@@ -233,6 +245,14 @@ export default function StudentDashboardPage() {
             <NotificationBell />
 
             <Link
+              href="/profile"
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-all"
+            >
+              <User className="h-3.5 w-3.5 text-indigo-600" />
+              <span>My Profile</span>
+            </Link>
+
+            <Link
               href="/report"
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-all"
             >
@@ -240,11 +260,15 @@ export default function StudentDashboardPage() {
               <span>My Report</span>
             </Link>
 
-            <div className="flex items-center gap-2 pl-2 border-l border-zinc-200">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs">
+            <Link
+              href="/profile"
+              title="View & Edit Profile"
+              className="flex items-center gap-2 pl-2 border-l border-zinc-200"
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs hover:bg-indigo-200 transition-colors">
                 {user.name ? user.name[0].toUpperCase() : 'S'}
               </div>
-            </div>
+            </Link>
           </div>
         </div>
       </header>
@@ -463,8 +487,81 @@ export default function StudentDashboardPage() {
             </div>
           </div>
 
-          {/* Side Rail (Desktop): Session, Chat, Saved Colleges & Active Plan */}
+          {/* Side Rail (Desktop): Student Details, Active Plan, Session, Chat, Saved Colleges */}
           <aside className="lg:col-span-4 space-y-6">
+            {/* Student Details Card (from Signup) */}
+            <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+                  Student Details
+                </div>
+                <Link
+                  href="/profile"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>Edit</span>
+                </Link>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 py-1 border-b border-zinc-100">
+                  <span className="text-zinc-500">Name</span>
+                  <span className="font-semibold text-zinc-900 text-right">{user.name || 'Student'}</span>
+                </div>
+                {user.phone && (
+                  <div className="flex items-center justify-between gap-2 py-1 border-b border-zinc-100">
+                    <span className="text-zinc-500">Phone</span>
+                    <span className="font-mono font-semibold text-zinc-900 text-right">{user.phone}</span>
+                  </div>
+                )}
+                {user.registeringAs && (
+                  <div className="flex items-center justify-between gap-2 py-1 border-b border-zinc-100">
+                    <span className="text-zinc-500">Registered As</span>
+                    <span className="font-semibold text-zinc-900 capitalize">{user.registeringAs}</span>
+                  </div>
+                )}
+                {(user.educationLevel || user.level) && (
+                  <div className="flex items-center justify-between gap-2 py-1 border-b border-zinc-100">
+                    <span className="text-zinc-500 flex items-center gap-1">
+                      <GraduationCap className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>Education</span>
+                    </span>
+                    <span className="font-semibold text-zinc-900 text-right">
+                      {formatEducationSummary({
+                        educationLevel: user.educationLevel,
+                        currentClass: user.currentClass,
+                        course: user.course,
+                      }) || user.level}
+                    </span>
+                  </div>
+                )}
+                {user.place && (
+                  <div className="flex items-center justify-between gap-2 py-1 border-b border-zinc-100">
+                    <span className="text-zinc-500 flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>Place</span>
+                    </span>
+                    <span className="font-semibold text-zinc-900 text-right">{user.place}</span>
+                  </div>
+                )}
+                {user.dob && (
+                  <div className="flex items-center justify-between gap-2 py-1">
+                    <span className="text-zinc-500">Date of Birth</span>
+                    <span className="font-semibold text-zinc-900 font-mono text-right">{user.dob}</span>
+                  </div>
+                )}
+              </div>
+
+              <Link
+                href="/profile"
+                className="flex w-full items-center justify-center gap-1.5 rounded-full border border-zinc-200 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-all"
+              >
+                <span>View & Edit Profile</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
             {/* 0. Active Plan Details Card (Shown for Paid Students) */}
             {isPaid && (
               <div className="rounded-3xl border-2 border-indigo-600/30 bg-gradient-to-br from-indigo-50/70 via-white to-white p-6 shadow-xs space-y-4">

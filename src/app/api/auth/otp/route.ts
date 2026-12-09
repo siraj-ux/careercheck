@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { db } from '@/server/db/client';
+import { users } from '@/server/db/schema/users';
 import { sendOtp, verifyOtpAndLogin } from '@/server/auth/session';
 import { signupDataSchema, SignupData } from '@/lib/auth/signupSchema';
 
@@ -33,6 +36,25 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      if (parsed.data.signupData) {
+        const [existingUser] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.phone, parsed.data.phone))
+          .limit(1);
+
+        if (existingUser) {
+          return NextResponse.json(
+            {
+              success: false,
+              alreadyExists: true,
+              error: 'An account with this mobile number already exists. Redirecting to sign in...',
+            },
+            { status: 409 }
+          );
+        }
+      }
+
       const result = await sendOtp(parsed.data.phone);
       if (!result.success) {
         return NextResponse.json(result, { status: 429 }); // 429 Too Many Requests

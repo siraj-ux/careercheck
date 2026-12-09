@@ -116,6 +116,30 @@ export function normalizeOptionalDob(dob?: string | null): string | null {
 }
 
 /**
+ * Formats education level, standard/year count, and UG course for display.
+ */
+export function formatEducationSummary(params: {
+  educationLevel?: string | null;
+  currentClass?: number | null;
+  course?: string | null;
+}): string | null {
+  const { educationLevel, currentClass, course } = params;
+  if (!educationLevel) return null;
+
+  if (educationLevel === 'School') {
+    const std = SCHOOL_STANDARDS.find((s) => s.value === currentClass)?.label;
+    return std ? `School · ${std}` : 'School';
+  }
+
+  if (educationLevel === 'UG') {
+    const yr = UG_YEARS.find((y) => y.value === currentClass)?.label;
+    return ['UG', course || null, yr || null].filter(Boolean).join(' · ');
+  }
+
+  return educationLevel;
+}
+
+/**
  * Checks whether a student user still needs the fallback Name/DOB prompt.
  * Users who registered via `/signup` (with `name` and `educationLevel`) are never prompted,
  * even when optional Date of Birth was left blank.

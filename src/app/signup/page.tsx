@@ -56,6 +56,7 @@ function SignupContent() {
   const [sendViaWhatsapp, setSendViaWhatsapp] = useState(false);
 
   const [validatedSignup, setValidatedSignup] = useState<SignupData | null>(null);
+  const [maxDate, setMaxDate] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mockNotice, setMockNotice] = useState<string | null>(null);
@@ -64,6 +65,7 @@ function SignupContent() {
     fetch('/api/auth/session')
       .then((res) => res.json())
       .then((data) => {
+        setMaxDate(new Date().toISOString().split('T')[0]);
         if (data.success && data.user) {
           if (data.user.role === 'admin') {
             router.replace('/admin');
@@ -74,10 +76,11 @@ function SignupContent() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setMaxDate(new Date().toISOString().split('T')[0]);
+      });
   }, [redirectParam, router]);
 
-  const maxDate = new Date().toISOString().split('T')[0];
   const minDate = '1950-01-01';
   const fullPhone = `${countryCode}${phoneNumber.replace(/\D/g, '')}`;
 
@@ -135,6 +138,18 @@ function SignupContent() {
         }),
       });
       const data = await res.json();
+
+      if (res.status === 409 || data.alreadyExists) {
+        const query = new URLSearchParams({
+          phone: digitsOnly.slice(-10),
+          alreadyExists: '1',
+        });
+        if (explicitRedirect) {
+          query.set('redirect', explicitRedirect);
+        }
+        router.replace(`/auth?${query.toString()}`);
+        return;
+      }
 
       if (!res.ok || !data.success) {
         setError(data.error || 'Failed to send verification code. Please try again.');

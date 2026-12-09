@@ -14,7 +14,12 @@ import {
   Edit3,
   Lock,
 } from 'lucide-react';
-import { needsStudentIdentityPrompt } from '@/lib/auth/signupSchema';
+import {
+  EducationLevel,
+  RegisteringAs,
+  formatEducationSummary,
+  needsStudentIdentityPrompt,
+} from '@/lib/auth/signupSchema';
 
 type LevelType = 'UG' | 'PG';
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -113,6 +118,15 @@ function ProfileIntakeContent() {
   const [budgetAmount, setBudgetAmount] = useState<number>(750000);
   const [loanOpenness, setLoanOpenness] = useState<boolean>(true);
   const [knowledgeLevel, setKnowledgeLevel] = useState<number>(3);
+  const [accountSummary, setAccountSummary] = useState<{
+    name?: string | null;
+    registeringAs?: RegisteringAs | null;
+    educationLevel?: EducationLevel | null;
+    currentClass?: number | null;
+    course?: string | null;
+    place?: string | null;
+    dob?: string | null;
+  } | null>(null);
 
   // Initial load profile from server and check authentication
   useEffect(() => {
@@ -147,8 +161,20 @@ function ProfileIntakeContent() {
         return res.json();
       })
       .then((data) => {
-        if (data && data.success && data.profile) {
-          const p = data.profile;
+        if (data && data.success) {
+          if (data.user) {
+            setAccountSummary({
+              name: data.user.name,
+              registeringAs: data.user.registeringAs,
+              educationLevel: data.user.educationLevel,
+              currentClass: data.user.currentClass,
+              course: data.profile?.pgDegree ?? null,
+              place: data.user.place,
+              dob: data.user.dob,
+            });
+          }
+          if (data.profile) {
+            const p = data.profile;
           if (p.level) setLevel(p.level);
           if (p.board) setBoard(p.board);
           if (p.stream) setStream(p.stream);
@@ -164,6 +190,7 @@ function ProfileIntakeContent() {
           if (p.budgetAmount) setBudgetAmount(p.budgetAmount);
           if (p.loanOpenness !== undefined) setLoanOpenness(p.loanOpenness);
           if (p.knowledgeLevel) setKnowledgeLevel(p.knowledgeLevel);
+          }
         }
       })
       .catch(() => {});
@@ -789,6 +816,38 @@ function ProfileIntakeContent() {
                   </div>
 
                   <div className="space-y-3.5 text-xs">
+                    {/* Signup Details Summary */}
+                    {accountSummary && (
+                      <div className="flex items-center justify-between rounded-2xl border border-zinc-200 p-4 bg-zinc-50/50">
+                        <div>
+                          <div className="font-bold text-zinc-900">Student & Signup Details</div>
+                          <div className="text-zinc-600 mt-0.5">
+                            {[
+                              accountSummary.name,
+                              accountSummary.registeringAs
+                                ? `Registered as ${accountSummary.registeringAs}`
+                                : null,
+                              formatEducationSummary({
+                                educationLevel: accountSummary.educationLevel,
+                                currentClass: accountSummary.currentClass,
+                                course: accountSummary.course,
+                              }),
+                              accountSummary.place,
+                              accountSummary.dob,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || 'Not set'}
+                          </div>
+                        </div>
+                        <Link
+                          href="/profile"
+                          className="text-indigo-600 font-semibold hover:underline flex items-center gap-1 shrink-0"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" /> Edit
+                        </Link>
+                      </div>
+                    )}
+
                     {/* Stage Summary */}
                     <div className="flex items-center justify-between rounded-2xl border border-zinc-200 p-4 bg-zinc-50/50">
                       <div>

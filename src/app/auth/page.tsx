@@ -22,13 +22,17 @@ function AuthContent() {
   const searchParams = useSearchParams();
   const explicitRedirect = searchParams.get('redirect');
   const redirectParam = explicitRedirect || '/onboarding/profile';
+  const prefillPhoneParam = searchParams.get('phone') || '';
+  const alreadyExistsNotice = searchParams.get('alreadyExists') === '1';
 
   // Step state: 'phone' or 'otp'
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
 
   // Phone state
   const countryCode = '+91';
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState(() =>
+    prefillPhoneParam.replace(/^\+?91/, '').replace(/\D/g, '').slice(-10)
+  );
   const [sendViaWhatsapp, setSendViaWhatsapp] = useState(false);
 
   // UI state
@@ -144,6 +148,15 @@ function AuthContent() {
                     Enter your mobile number to get a 6-digit SMS verification code. No passwords required.
                   </p>
                 </div>
+
+                {alreadyExistsNotice && !error && (
+                  <div className="mt-6 flex items-start gap-3 rounded-2xl bg-indigo-50 p-4 border border-indigo-200 text-indigo-900 text-xs sm:text-sm">
+                    <CheckCircle2 className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5" />
+                    <div>
+                      You already have an account with this mobile number. Verify with OTP to sign in.
+                    </div>
+                  </div>
+                )}
 
                 {error && (
                   <div className="mt-6 flex items-start gap-3 rounded-2xl bg-red-50 p-4 border border-red-200 text-red-800 text-xs sm:text-sm">

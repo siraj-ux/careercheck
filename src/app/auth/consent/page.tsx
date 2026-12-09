@@ -31,6 +31,7 @@ function ConsentContent() {
 
   const [loading, setLoading] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [maxDate, setMaxDate] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   // Verify auth on mount
@@ -38,6 +39,7 @@ function ConsentContent() {
     fetch('/api/auth/session')
       .then((res) => res.json())
       .then((data) => {
+        setMaxDate(new Date().toISOString().split('T')[0]);
         if (!data.success || !data.user) {
           router.replace(`/auth?redirect=${encodeURIComponent(redirectParam)}`);
         } else if (data.user.role === 'admin') {
@@ -54,6 +56,7 @@ function ConsentContent() {
         }
       })
       .catch(() => {
+        setMaxDate(new Date().toISOString().split('T')[0]);
         setCheckingAuth(false);
       });
   }, [redirectParam, router]);
@@ -75,9 +78,7 @@ function ConsentContent() {
 
   const isMinor = age !== null && age < 18 && age >= 5;
 
-  // Maximum date allowed: today
-  const maxDate = new Date().toISOString().split('T')[0];
-  // Minimum date: 60 years ago
+  // Minimum date: 1960-01-01
   const minDate = '1960-01-01';
 
   const handleSubmit = async (e: React.FormEvent) => {

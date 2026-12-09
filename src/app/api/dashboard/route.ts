@@ -141,9 +141,12 @@ export async function GET() {
       .innerJoin(colleges, eq(savedColleges.collegeId, colleges.id))
       .where(eq(savedColleges.studentId, user.id));
 
-    // 6. Fetch assigned consultant if any
+    // 6. Fetch assigned consultant & UG course if any
     const [profile] = await db
-      .select({ assignedConsultantId: studentProfiles.assignedConsultantId })
+      .select({
+        assignedConsultantId: studentProfiles.assignedConsultantId,
+        pgDegree: studentProfiles.pgDegree,
+      })
       .from(studentProfiles)
       .where(eq(studentProfiles.userId, user.id))
       .limit(1);
@@ -217,8 +220,15 @@ export async function GET() {
       user: {
         id: user.id,
         name: user.name || 'Student',
+        phone: user.phone,
         plan: user.plan,
         level: user.level,
+        dob: user.dob,
+        place: user.place ?? null,
+        registeringAs: user.registeringAs ?? null,
+        educationLevel: user.educationLevel ?? null,
+        currentClass: user.currentClass ?? null,
+        course: profile?.pgDegree ?? null,
       },
       planDetails,
       hasCompletedTest: Boolean(userResult),
