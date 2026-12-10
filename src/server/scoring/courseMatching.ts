@@ -55,7 +55,7 @@ function normalizeCategory(category: string): string {
  * Checks whether a course is strictly or broadly compatible with the student's 12th stream
  */
 function isStreamCompatible(courseCategory: string, courseName: string, studentStream?: string | null): boolean {
-  if (!studentStream) return true;
+  if (!studentStream || studentStream === 'Undecided') return true;
   const stream = studentStream.toLowerCase();
   const cat = normalizeCategory(courseCategory);
   const nameLower = courseName.toLowerCase();

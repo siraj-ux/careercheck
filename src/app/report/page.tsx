@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   RefreshCw,
   ChevronRight,
+  GraduationCap,
 } from 'lucide-react';
 import { RiasecRadarChart } from '@/components/report/RiasecRadarChart';
 import { AptitudeBars } from '@/components/report/AptitudeBars';
@@ -23,11 +24,53 @@ import { ShareParentModal } from '@/components/report/ShareParentModal';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageDropdown } from '@/components/common/LanguageDropdown';
 import { DownloadReportPdfButton } from '@/components/report/DownloadReportPdfButton';
+import { AcademicTermMarksSection } from '@/components/profile/UploadedMarklistsSection';
+import {
+  TenYearCareerPlanTimeline,
+  TimelineMilestone,
+} from '@/components/roadmaps/TenYearCareerPlanTimeline';
 import { useLanguage } from '@/components/common/LanguageProvider';
 import { UI_TRANSLATIONS, getLocalizedHeadlineInsight } from '@/lib/i18n/ui';
+import { MarklistMeta, TermMarkEntry, TermMarksType } from '@/lib/auth/signupSchema';
 import { ReportPayload } from '@/server/scoring/service';
 import { RiasecLetter } from '@/config/scoring';
 import { FEATURES } from '@/config/features';
+
+interface ReportCareerPlanInfo {
+  targetCareer: string | null;
+  backupCareer: string | null;
+  studyGeography: string | null;
+  postDegreeTrack: string | null;
+  targetExams: string[];
+  skillGaps: string[];
+  consultantSummary: string | null;
+  primary: {
+    title: string | null;
+    visionSummary: string | null;
+    horizonYears: number;
+    milestones: TimelineMilestone[];
+  } | null;
+  backup: {
+    title: string | null;
+    visionSummary: string | null;
+    horizonYears: number;
+    milestones: TimelineMilestone[];
+  } | null;
+}
+
+interface ReportAcademicInfo {
+  educationSummary: string | null;
+  board: string | null;
+  stream: string | null;
+  marksPercent: number | null;
+  pgDegree: string | null;
+  pgSpecialisation: string | null;
+  pgGradYear: number | null;
+  pgCgpaOrPercent: string | null;
+  termMarksType: TermMarksType | null;
+  termMarks: TermMarkEntry[];
+  marklists: MarklistMeta[];
+}
 
 function ReportContent() {
   const router = useRouter();
@@ -39,6 +82,8 @@ function ReportContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<ReportPayload | null>(null);
+  const [academicInfo, setAcademicInfo] = useState<ReportAcademicInfo | null>(null);
+  const [careerPlanInfo, setCareerPlanInfo] = useState<ReportCareerPlanInfo | null>(null);
   const [hasCompletedAllStages, setHasCompletedAllStages] = useState(false);
   const [studentName, setStudentName] = useState<string>('Student');
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -62,6 +107,8 @@ function ReportContent() {
       }
 
       setReportData(data.report);
+      setAcademicInfo(data.academic || null);
+      setCareerPlanInfo(data.careerPlan || null);
       setHasCompletedAllStages(Boolean(data.hasCompletedAllStages));
       if (data.user?.name) {
         setStudentName(data.user.name);
@@ -92,6 +139,8 @@ function ReportContent() {
             setError(data.error || 'Failed to fetch report');
           } else {
             setReportData(data.report);
+            setAcademicInfo(data.academic || null);
+            setCareerPlanInfo(data.careerPlan || null);
             setHasCompletedAllStages(Boolean(data.hasCompletedAllStages));
             if (data.user?.name) {
               setStudentName(data.user.name);
@@ -325,6 +374,57 @@ function ReportContent() {
                 ))}
               </div>
             </div>
+
+            {academicInfo && (
+              <div className="rounded-3xl border border-zinc-200/90 bg-white p-5 sm:p-6 shadow-xs space-y-3 text-xs">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                  <GraduationCap className="h-4 w-4" />
+                  <span>Academic Marks &amp; Marklists</span>
+                </div>
+                <div className="space-y-1.5 divide-y divide-zinc-100">
+                  {academicInfo.educationSummary && (
+                    <div className="flex justify-between py-1">
+                      <span className="text-zinc-500">Education Stage</span>
+                      <span className="font-semibold text-zinc-900">
+                        {academicInfo.educationSummary}
+                      </span>
+                    </div>
+                  )}
+                  {(academicInfo.board || academicInfo.stream) && (
+                    <div className="flex justify-between py-1">
+                      <span className="text-zinc-500">Board &amp; Stream</span>
+                      <span className="font-semibold text-zinc-900">
+                        {[academicInfo.board, academicInfo.stream].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                  )}
+                  {academicInfo.pgDegree && (
+                    <div className="flex justify-between py-1">
+                      <span className="text-zinc-500">Degree</span>
+                      <span className="font-semibold text-zinc-900">
+                        {academicInfo.pgDegree}
+                        {academicInfo.pgSpecialisation ? ` (${academicInfo.pgSpecialisation})` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {(academicInfo.marksPercent != null || academicInfo.pgCgpaOrPercent) && (
+                    <div className="flex justify-between py-1">
+                      <span className="text-zinc-500">Marks / CGPA</span>
+                      <span className="font-semibold text-zinc-900">
+                        {academicInfo.marksPercent != null
+                          ? `${academicInfo.marksPercent}%`
+                          : academicInfo.pgCgpaOrPercent}
+                      </span>
+                    </div>
+                  )}
+                  <AcademicTermMarksSection
+                    termMarksType={academicInfo.termMarksType}
+                    termMarks={academicInfo.termMarks}
+                    marklists={academicInfo.marklists}
+                  />
+                </div>
+              </div>
+            )}
           </aside>
 
           {/* Right Column: Scrolling Report Sections */}
@@ -389,6 +489,21 @@ function ReportContent() {
                     <ConsultantCollegeNotice />
                   )}
                 </section>
+
+                {/* Section 6: Published 10-Year Career Plan */}
+                {careerPlanInfo && (
+                  <section id="career-plan" className="scroll-mt-24 space-y-4">
+                    <TenYearCareerPlanTimeline
+                      primary={careerPlanInfo.primary?.milestones || []}
+                      backup={careerPlanInfo.backup?.milestones || []}
+                      primaryMeta={careerPlanInfo.primary}
+                      backupMeta={careerPlanInfo.backup}
+                      consultantSummary={careerPlanInfo}
+                      allowStatusUpdate={false}
+                      isPaid={isPaid}
+                    />
+                  </section>
+                )}
               </>
             )}
           </main>

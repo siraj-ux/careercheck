@@ -20,6 +20,8 @@ import { AptitudeBars } from '@/components/report/AptitudeBars';
 import { PersonalitySpectrums } from '@/components/report/PersonalitySpectrums';
 import { CourseCards } from '@/components/report/CourseCards';
 import { CollegeCards } from '@/components/report/CollegeCards';
+import { AcademicTermMarksSection } from '@/components/profile/UploadedMarklistsSection';
+import { formatEducationSummary, MarklistMeta } from '@/lib/auth/signupSchema';
 import { ReportPayload } from '@/server/scoring/service';
 import { RiasecLetter, SpectrumKey } from '@/config/scoring';
 
@@ -31,6 +33,8 @@ interface StudentDetailResponse {
     phone: string;
     dob: string | null;
     level: 'UG' | 'PG' | null;
+    educationLevel?: string | null;
+    currentClass?: number | null;
     plan: 'free' | 'paid';
     createdAt: string;
     updatedAt: string;
@@ -40,6 +44,18 @@ interface StudentDetailResponse {
     board: string | null;
     stream: string | null;
     marksPercent: number | null;
+    academicCompleted?: boolean | null;
+    termMarksType?: 'class' | 'semester' | 'year' | null;
+    termMarks?: { label: string; percent: number }[];
+    marklists?: MarklistMeta[];
+    marklist?: {
+      id?: string;
+      marklistName?: string;
+      fileName: string;
+      mimeType?: string | null;
+      sizeBytes?: number | null;
+      uploadedAt?: string | null;
+    } | null;
     pgDegree: string | null;
     pgSpecialisation: string | null;
     pgGradYear: number | null;
@@ -358,10 +374,21 @@ export function AdminStudentDetailModal({
                         {detail.student.dob || 'Not provided'}
                       </span>
                     </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-zinc-500">Education Stage</span>
+                      <span className="font-semibold text-zinc-900">
+                        {formatEducationSummary({
+                          educationLevel: detail.student.educationLevel,
+                          currentClass: detail.student.currentClass,
+                          course: detail.profile?.pgDegree,
+                          level: detail.student.level,
+                        }) || detail.student.level || '—'}
+                      </span>
+                    </div>
                     {detail.student.level === 'PG' ? (
                       <>
                         <div className="flex justify-between py-1">
-                          <span className="text-zinc-500">PG Degree</span>
+                          <span className="text-zinc-500">UG Degree</span>
                           <span className="font-semibold text-zinc-900">
                             {detail.profile?.pgDegree || '—'}
                           </span>
@@ -373,9 +400,11 @@ export function AdminStudentDetailModal({
                           </span>
                         </div>
                         <div className="flex justify-between py-1">
-                          <span className="text-zinc-500">CGPA / %</span>
+                          <span className="text-zinc-500">Marks / CGPA</span>
                           <span className="font-semibold text-zinc-900">
-                            {detail.profile?.pgCgpaOrPercent || '—'}
+                            {detail.profile?.marksPercent != null
+                              ? `${detail.profile.marksPercent}%`
+                              : detail.profile?.pgCgpaOrPercent || '—'}
                           </span>
                         </div>
                       </>
@@ -416,6 +445,14 @@ export function AdminStudentDetailModal({
                           : '—'}
                       </span>
                     </div>
+                    <AcademicTermMarksSection
+                      termMarksType={detail.profile?.termMarksType}
+                      termMarks={detail.profile?.termMarks}
+                      marklists={detail.profile?.marklists}
+                      legacyMarklist={detail.profile?.marklist}
+                      studentId={detail.student.id}
+                      showEmptyMarklistNotice
+                    />
                   </div>
 
                   {detail.profile && detail.profile.preferredCities.length > 0 && (

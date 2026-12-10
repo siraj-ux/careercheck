@@ -33,9 +33,16 @@ export const studentProfiles = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     board: text('board', { enum: ['CBSE', 'ICSE', 'State', 'Other'] }),
     stream: text('stream', {
-      enum: ['Science PCM', 'Science PCB', 'Commerce', 'Arts/Humanities', 'Other'],
+      enum: ['Science PCM', 'Science PCB', 'Commerce', 'Arts/Humanities', 'Other', 'Undecided'],
     }),
     marksPercent: real('marks_percent'),
+    academicCompleted: integer('academic_completed'), // 1 = completed 12th/UG, 0 = currently studying / not completed
+    termMarksType: text('term_marks_type', { enum: ['class', 'semester', 'year'] }),
+    termMarksJson: text('term_marks_json'), // JSON array: Array<{ label: string; percent: number }>
+    marklistFileName: text('marklist_file_name'),
+    marklistMimeType: text('marklist_mime_type'),
+    marklistSizeBytes: integer('marklist_size_bytes'),
+    marklistUploadedAt: text('marklist_uploaded_at'),
     pgDegree: text('pg_degree'),
     pgSpecialisation: text('pg_specialisation'),
     pgGradYear: integer('pg_grad_year'),
@@ -89,5 +96,25 @@ export const consentRecords = pgTable(
   },
   (table) => [
     index('consent_records_user_idx').on(table.userId),
+  ]
+);
+
+export const studentMarklists = pgTable(
+  'student_marklists',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    marklistName: text('marklist_name').notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    contentBase64: text('content_base64').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('student_marklists_user_idx').on(table.userId),
   ]
 );

@@ -6,11 +6,15 @@ import Link from 'next/link';
 
 interface MilestoneItem {
   id?: string;
+  yearNumber?: number;
+  stageLabel?: string | null;
   title: string;
   type: string;
   deadline: string;
   status?: string;
-  description?: string;
+  description?: string | null;
+  expectedOutcome?: string | null;
+  estimatedCostBand?: string | null;
 }
 import {
   ArrowLeft,
@@ -25,9 +29,22 @@ import {
   Sparkles,
   Table as TableIcon,
   PieChart,
+  Compass,
 } from 'lucide-react';
 import { ChatDrawer } from '@/components/chat/ChatDrawer';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
+import { AcademicTermMarksSection } from '@/components/profile/UploadedMarklistsSection';
+import { formatEducationSummary, MarklistMeta } from '@/lib/auth/signupSchema';
+import {
+  MILESTONE_TYPE_OPTIONS,
+  MilestoneTypeValue,
+  POST_DEGREE_TRACK_LABELS,
+  PostDegreeTrack,
+  STUDY_GEOGRAPHY_LABELS,
+  StudyGeography,
+  getPhaseLabelForYear,
+  splitCommaTags,
+} from '@/lib/roadmaps/careerPlanSchema';
 
 interface Student360Data {
   student: {
@@ -36,6 +53,8 @@ interface Student360Data {
     phone: string;
     dob: string | null;
     level: string | null;
+    educationLevel?: string | null;
+    currentClass?: number | null;
     plan: string;
   };
   profile: {
@@ -43,6 +62,18 @@ interface Student360Data {
     board: string | null;
     stream: string | null;
     marksPercent: number | null;
+    academicCompleted?: boolean | null;
+    termMarksType?: 'class' | 'semester' | 'year' | null;
+    termMarks?: { label: string; percent: number }[];
+    marklists?: MarklistMeta[];
+    marklist?: {
+      id?: string;
+      marklistName?: string;
+      fileName: string;
+      mimeType?: string | null;
+      sizeBytes?: number | null;
+      uploadedAt?: string | null;
+    } | null;
     pgDegree: string | null;
     pgSpecialisation: string | null;
     pgGradYear: number | null;
@@ -79,32 +110,36 @@ interface Student360Data {
     body: string;
     createdAt: string;
   }[];
+  consultantPlanInput?: {
+    id: string;
+    targetCareer: string;
+    backupCareer: string | null;
+    studyGeography: StudyGeography;
+    postDegreeTrack: PostDegreeTrack;
+    targetExams: string[];
+    skillGaps: string[];
+    familyConstraints: string | null;
+    consultantSummary: string | null;
+    updatedAt: string;
+  } | null;
   roadmap: {
     primary: {
       roadmapId: string | null;
+      horizonYears?: number;
+      title?: string | null;
+      visionSummary?: string | null;
       isPublished: boolean;
       publishedAt: string | null;
-      milestones: {
-        id: string;
-        type: 'exam' | 'apply' | 'prep' | 'documents' | 'decide';
-        title: string;
-        description?: string;
-        deadline: string;
-        status: 'pending' | 'in_progress' | 'completed';
-      }[];
+      milestones: MilestoneItem[];
     };
     backup: {
       roadmapId: string | null;
+      horizonYears?: number;
+      title?: string | null;
+      visionSummary?: string | null;
       isPublished: boolean;
       publishedAt: string | null;
-      milestones: {
-        id: string;
-        type: 'exam' | 'apply' | 'prep' | 'documents' | 'decide';
-        title: string;
-        description?: string;
-        deadline: string;
-        status: 'pending' | 'in_progress' | 'completed';
-      }[];
+      milestones: MilestoneItem[];
     };
   };
   session: {
@@ -144,14 +179,31 @@ function Student360Content() {
   const [noteVisibility, setNoteVisibility] = useState<'private' | 'shared'>('private');
   const [savingNote, setSavingNote] = useState(false);
 
+  // 10-Year Career Plan Additional Details (Consultant Discovery)
+  const [targetCareer, setTargetCareer] = useState('');
+  const [backupCareer, setBackupCareer] = useState('');
+  const [studyGeography, setStudyGeography] = useState<StudyGeography>('india');
+  const [postDegreeTrack, setPostDegreeTrack] = useState<PostDegreeTrack>('job');
+  const [targetExamsText, setTargetExamsText] = useState('');
+  const [skillGapsText, setSkillGapsText] = useState('');
+  const [familyConstraints, setFamilyConstraints] = useState('');
+  const [consultantPlanSummary, setConsultantPlanSummary] = useState('');
+  const [generatingPlan, setGeneratingPlan] = useState(false);
+  const [planGenMessage, setPlanGenMessage] = useState<string | null>(null);
+  const [planGenError, setPlanGenError] = useState<string | null>(null);
+
   // Roadmap Builder state
   const [roadmapPlanType, setRoadmapPlanType] = useState<'primary' | 'backup'>('primary');
+  const [planTitle, setPlanTitle] = useState('');
+  const [visionSummary, setVisionSummary] = useState('');
   const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
+  const [newYearNumber, setNewYearNumber] = useState<number>(1);
   const [newTitle, setNewTitle] = useState('');
-  const [newType, setNewType] = useState<'exam' | 'apply' | 'prep' | 'documents' | 'decide'>('exam');
+  const [newType, setNewType] = useState<MilestoneTypeValue>('exam');
   const [newDeadline, setNewDeadline] = useState('');
+  const [newExpectedOutcome, setNewExpectedOutcome] = useState('');
   const [publishingRoadmap, setPublishingRoadmap] = useState(false);
-  const [publishSuccess, setPublishSuccess] = useState(false);
+  const [publishSuccess, setPublishSuccess] = useState<string | null>(null);
 
   // Chat Drawer state
   const [chatOpen, setChatOpen] = useState(false);
@@ -173,7 +225,30 @@ function Student360Content() {
       .then((resData) => {
         if (resData && resData.success) {
           setData(resData);
-          setMilestones((prev) => (prev.length > 0 ? prev : (resData.roadmap?.primary?.milestones || [])));
+          const activeR =
+            roadmapPlanType === 'primary'
+              ? resData.roadmap?.primary
+              : resData.roadmap?.backup;
+          setMilestones((prev) =>
+            prev.length > 0 ? prev : activeR?.milestones || []
+          );
+          setPlanTitle((prev) => prev || activeR?.title || '');
+          setVisionSummary((prev) => prev || activeR?.visionSummary || '');
+
+          const pi = resData.consultantPlanInput;
+          if (pi) {
+            setTargetCareer((prev) => prev || pi.targetCareer || '');
+            setBackupCareer((prev) => prev || pi.backupCareer || '');
+            setStudyGeography(pi.studyGeography || 'india');
+            setPostDegreeTrack(pi.postDegreeTrack || 'job');
+            setTargetExamsText((prev) => prev || (pi.targetExams || []).join(', '));
+            setSkillGapsText((prev) => prev || (pi.skillGaps || []).join(', '));
+            setFamilyConstraints((prev) => prev || pi.familyConstraints || '');
+            setConsultantPlanSummary((prev) => prev || pi.consultantSummary || '');
+          } else if (resData.careerMatches?.length > 0) {
+            setTargetCareer((prev) => prev || resData.careerMatches[0]?.title || '');
+            setBackupCareer((prev) => prev || resData.careerMatches[1]?.title || '');
+          }
         } else if (resData?.error) {
           setError(resData.error);
         }
@@ -183,7 +258,7 @@ function Student360Content() {
         setError('Network error fetching Student 360 data.');
         setLoading(false);
       });
-  }, [studentId, router]);
+  }, [studentId, router, roadmapPlanType]);
 
   useEffect(() => {
     if (studentId) fetch360();
@@ -194,6 +269,8 @@ function Student360Content() {
     if (data) {
       const activeRoadmap = type === 'primary' ? data.roadmap.primary : data.roadmap.backup;
       setMilestones(activeRoadmap.milestones || []);
+      setPlanTitle(activeRoadmap.title || '');
+      setVisionSummary(activeRoadmap.visionSummary || '');
     }
   };
 
@@ -248,28 +325,84 @@ function Student360Content() {
     }
   };
 
+  // Handle Generate 10-Year Career Plan Draft from Consultant Additional Details
+  const handleGenerateTenYearPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPlanGenError(null);
+    setPlanGenMessage(null);
+
+    if (!targetCareer.trim()) {
+      setPlanGenError('Please enter the primary target career.');
+      return;
+    }
+
+    setGeneratingPlan(true);
+    try {
+      const res = await fetch(`/api/consultant/students/${studentId}/career-plan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetCareer: targetCareer.trim(),
+          backupCareer: backupCareer.trim() || null,
+          studyGeography,
+          postDegreeTrack,
+          targetExams: splitCommaTags(targetExamsText),
+          skillGaps: splitCommaTags(skillGapsText),
+          familyConstraints: familyConstraints.trim() || null,
+          consultantSummary: consultantPlanSummary.trim() || null,
+          publish: false,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setPlanGenError(json.error || 'Failed to generate 10-year plan draft.');
+        return;
+      }
+
+      const activeDraft = roadmapPlanType === 'primary' ? json.primary : json.backup;
+      setMilestones(activeDraft.milestones || []);
+      setPlanTitle(activeDraft.title || '');
+      setVisionSummary(activeDraft.visionSummary || '');
+      setPlanGenMessage(
+        'Generated Year 1–10 Primary & Backup career plan drafts! Review below and publish when ready.'
+      );
+      fetch360();
+    } catch {
+      setPlanGenError('Network error while generating 10-year plan.');
+    } finally {
+      setGeneratingPlan(false);
+    }
+  };
+
   // Handle Roadmap Milestone Actions
   const handleAddMilestone = () => {
     if (!newTitle.trim() || !newDeadline.trim()) return;
-    const newM = {
+    const yr = Math.min(10, Math.max(1, Number(newYearNumber) || 1));
+    const newM: MilestoneItem = {
       id: `local-${Date.now()}`,
+      yearNumber: yr,
+      stageLabel: getPhaseLabelForYear(yr),
       type: newType,
       title: newTitle.trim(),
+      expectedOutcome: newExpectedOutcome.trim() || null,
       deadline: newDeadline,
       status: 'pending',
     };
-    setMilestones([...milestones, newM]);
+    setMilestones((prev) =>
+      [...prev, newM].sort((a, b) => (a.yearNumber ?? 1) - (b.yearNumber ?? 1))
+    );
     setNewTitle('');
     setNewDeadline('');
+    setNewExpectedOutcome('');
   };
 
   const handleRemoveMilestone = (idx: number) => {
     setMilestones(milestones.filter((_, i) => i !== idx));
   };
 
-  const handlePublishRoadmap = async () => {
+  const handleSaveOrPublishRoadmap = async (publish: boolean) => {
     setPublishingRoadmap(true);
-    setPublishSuccess(false);
+    setPublishSuccess(null);
 
     try {
       const res = await fetch(`/api/consultant/students/${studentId}/roadmap`, {
@@ -277,21 +410,32 @@ function Student360Content() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           planType: roadmapPlanType,
-          publish: true,
+          publish,
+          horizonYears: 10,
+          title: planTitle.trim() || null,
+          visionSummary: visionSummary.trim() || null,
           milestones: milestones.map((m) => ({
+            yearNumber: m.yearNumber ?? 1,
+            stageLabel: m.stageLabel || getPhaseLabelForYear(m.yearNumber ?? 1),
             type: m.type,
             title: m.title,
-            description: m.description,
+            description: m.description || null,
+            expectedOutcome: m.expectedOutcome || null,
+            estimatedCostBand: m.estimatedCostBand || null,
             deadline: m.deadline,
-            status: m.status,
+            status: m.status || 'pending',
           })),
         }),
       });
 
       if (res.ok) {
-        setPublishSuccess(true);
+        setPublishSuccess(
+          publish
+            ? '10-Year Career Plan published to Student Dashboard & Report!'
+            : '10-Year Career Plan draft saved.'
+        );
         fetch360();
-        setTimeout(() => setPublishSuccess(false), 3000);
+        setTimeout(() => setPublishSuccess(null), 3500);
       }
     } finally {
       setPublishingRoadmap(false);
@@ -402,16 +546,55 @@ function Student360Content() {
               {profile && (
                 <div className="space-y-2 text-xs divide-y divide-zinc-100 pt-1">
                   <div className="flex justify-between py-1.5">
-                    <span className="text-zinc-500">Board & Stream</span>
-                    <span className="font-semibold text-zinc-900">{profile.board || 'CBSE'} · {profile.stream || 'PCM'}</span>
+                    <span className="text-zinc-500">Education Stage</span>
+                    <span className="font-semibold text-zinc-900">
+                      {formatEducationSummary({
+                        educationLevel: student.educationLevel,
+                        currentClass: student.currentClass,
+                        course: profile.pgDegree,
+                        level: student.level,
+                      }) || student.level || 'UG'}
+                    </span>
                   </div>
-                  <div className="flex justify-between py-1.5">
-                    <span className="text-zinc-500">Marks / CGPA</span>
-                    <span className="font-semibold text-zinc-900">{profile.marksPercent ? `${profile.marksPercent}%` : profile.pgCgpaOrPercent || 'N/A'}</span>
-                  </div>
+                  {student.level === 'PG' ? (
+                    <>
+                      <div className="flex justify-between py-1.5">
+                        <span className="text-zinc-500">UG Degree</span>
+                        <span className="font-semibold text-zinc-900">
+                          {profile.pgDegree || '—'}
+                          {profile.pgSpecialisation ? ` (${profile.pgSpecialisation})` : ''}
+                        </span>
+                      </div>
+                      <div className="flex justify-between py-1.5">
+                        <span className="text-zinc-500">Marks / CGPA</span>
+                        <span className="font-semibold text-zinc-900">
+                          {profile.marksPercent != null
+                            ? `${profile.marksPercent}%`
+                            : profile.pgCgpaOrPercent || 'N/A'}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between py-1.5">
+                        <span className="text-zinc-500">Board &amp; Stream</span>
+                        <span className="font-semibold text-zinc-900">
+                          {profile.board || '—'} · {profile.stream || '—'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between py-1.5">
+                        <span className="text-zinc-500">Marks %</span>
+                        <span className="font-semibold text-zinc-900">
+                          {profile.marksPercent != null
+                            ? `${profile.marksPercent}%`
+                            : profile.pgCgpaOrPercent || 'N/A'}
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex justify-between py-1.5">
                     <span className="text-zinc-500">Annual Budget</span>
-                    <span className="font-semibold text-zinc-900">{profile.budgetBand || '₹5L - ₹10L'}</span>
+                    <span className="font-semibold text-zinc-900">{profile.budgetBand || '—'}</span>
                   </div>
                   <div className="flex justify-between py-1.5">
                     <span className="text-zinc-500">Open to Relocating</span>
@@ -421,6 +604,14 @@ function Student360Content() {
                     <span className="text-zinc-500">Loan Openness</span>
                     <span className="font-semibold text-zinc-900">{profile.loanOpenness ? 'Yes' : 'No'}</span>
                   </div>
+                  <AcademicTermMarksSection
+                    termMarksType={profile.termMarksType}
+                    termMarks={profile.termMarks}
+                    marklists={profile.marklists}
+                    legacyMarklist={profile.marklist}
+                    studentId={student.id}
+                    showEmptyMarklistNotice
+                  />
                 </div>
               )}
             </div>
@@ -824,14 +1015,163 @@ function Student360Content() {
               </div>
             </div>
 
-            {/* 2. Action Roadmap Builder Section */}
+            {/* 2. Consultant Additional Details -> 10-Year Plan Generator */}
+            <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
+                  <Compass className="h-3.5 w-3.5" />
+                  <span>10-Year Plan Discovery</span>
+                </div>
+                <h3 className="text-base font-bold text-zinc-950 mt-0.5">
+                  Consultant Additional Details
+                </h3>
+                <p className="text-[11px] text-zinc-500 mt-0.5">
+                  Combines Student Report + Profile Intake + 1-on-1 Session Inputs into a Year 1–10 plan draft.
+                </p>
+              </div>
+
+              <form onSubmit={handleGenerateTenYearPlan} className="space-y-2.5 text-xs">
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                    Target Career Goal
+                  </label>
+                  <input
+                    type="text"
+                    value={targetCareer}
+                    onChange={(e) => setTargetCareer(e.target.value)}
+                    placeholder="e.g. Software & AI Engineer"
+                    className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs text-zinc-900 focus:border-indigo-600 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                    Backup Career Option
+                  </label>
+                  <input
+                    type="text"
+                    value={backupCareer}
+                    onChange={(e) => setBackupCareer(e.target.value)}
+                    placeholder="e.g. Product Analytics / Data Science"
+                    className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs text-zinc-900 focus:border-indigo-600 outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                      Study Geography
+                    </label>
+                    <select
+                      value={studyGeography}
+                      onChange={(e) => setStudyGeography(e.target.value as StudyGeography)}
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-800"
+                    >
+                      {Object.entries(STUDY_GEOGRAPHY_LABELS).map(([k, lbl]) => (
+                        <option key={k} value={k}>
+                          {lbl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                      Post-Degree Track
+                    </label>
+                    <select
+                      value={postDegreeTrack}
+                      onChange={(e) => setPostDegreeTrack(e.target.value as PostDegreeTrack)}
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-800"
+                    >
+                      {Object.entries(POST_DEGREE_TRACK_LABELS).map(([k, lbl]) => (
+                        <option key={k} value={k}>
+                          {lbl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                    Target Entrance Exams (comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={targetExamsText}
+                    onChange={(e) => setTargetExamsText(e.target.value)}
+                    placeholder="e.g. JEE Main, CUET, KCET / GATE"
+                    className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs text-zinc-900 focus:border-indigo-600 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                    Observed Skill / Subject Gaps (comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={skillGapsText}
+                    onChange={(e) => setSkillGapsText(e.target.value)}
+                    placeholder="e.g. Quantitative Math, Coding Portfolio, English"
+                    className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs text-zinc-900 focus:border-indigo-600 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                    Family / Relocation / Financial Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={familyConstraints}
+                    onChange={(e) => setFamilyConstraints(e.target.value)}
+                    placeholder="e.g. Prefer South India + scholarship focus"
+                    className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs text-zinc-900 focus:border-indigo-600 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                    10-Year Strategy Summary for Report
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={consultantPlanSummary}
+                    onChange={(e) => setConsultantPlanSummary(e.target.value)}
+                    placeholder="Summarize the student's 10-year progression strategy..."
+                    className="w-full rounded-xl border border-zinc-200 p-2.5 text-xs text-zinc-900 focus:border-indigo-600 outline-none"
+                  />
+                </div>
+
+                {planGenError && (
+                  <p className="text-xs font-semibold text-red-600">{planGenError}</p>
+                )}
+                {planGenMessage && (
+                  <p className="text-xs font-semibold text-emerald-700">{planGenMessage}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={generatingPlan}
+                  className="w-full rounded-full bg-zinc-900 py-2.5 text-xs font-bold text-white hover:bg-black disabled:opacity-50 flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {generatingPlan ? 'Generating 10-Year Draft...' : 'Save & Generate 10-Year Plan Draft'}
+                  </span>
+                </button>
+              </form>
+            </div>
+
+            {/* 3. Action 10-Year Roadmap Builder Section */}
             <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs space-y-5">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
                     Execution Strategy
                   </div>
-                  <h3 className="text-base font-bold text-zinc-950">Roadmap Builder</h3>
+                  <h3 className="text-base font-bold text-zinc-950">10-Year Roadmap Builder</h3>
                 </div>
 
                 {/* Primary vs Backup Toggle */}
@@ -869,11 +1209,29 @@ function Student360Content() {
                 </span>
               </div>
 
+              {/* Plan Title & Vision */}
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={planTitle}
+                  onChange={(e) => setPlanTitle(e.target.value)}
+                  placeholder="Plan Title (e.g. 10-Year Primary Career Plan: Software & AI)"
+                  className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-900 focus:border-indigo-600 outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={visionSummary}
+                  onChange={(e) => setVisionSummary(e.target.value)}
+                  placeholder="10-Year Vision Summary..."
+                  className="w-full rounded-xl border border-zinc-200 p-2.5 text-xs text-zinc-800 focus:border-indigo-600 outline-none"
+                />
+              </div>
+
               {/* Milestones List */}
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                 {milestones.length === 0 ? (
                   <p className="py-6 text-center text-xs text-zinc-400">
-                    No milestones added yet. Add exams, application deadlines, or prep steps below.
+                    Generate a 10-year draft above or add Year 1–10 milestones below.
                   </p>
                 ) : (
                   milestones.map((m, idx) => (
@@ -881,8 +1239,11 @@ function Student360Content() {
                       key={m.id || idx}
                       className="rounded-2xl border border-zinc-100 bg-zinc-50/60 p-3 flex items-start justify-between gap-2"
                     >
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                            Year {m.yearNumber || 1}
+                          </span>
                           <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
                             {m.type}
                           </span>
@@ -891,12 +1252,15 @@ function Student360Content() {
                           </span>
                         </div>
                         <h5 className="text-xs font-bold text-zinc-900">{m.title}</h5>
+                        {m.expectedOutcome && (
+                          <p className="text-[11px] text-zinc-600">Outcome: {m.expectedOutcome}</p>
+                        )}
                       </div>
 
                       <button
                         type="button"
                         onClick={() => handleRemoveMilestone(idx)}
-                        className="text-zinc-400 hover:text-red-600 p-1"
+                        className="text-zinc-400 hover:text-red-600 p-1 shrink-0"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -907,22 +1271,30 @@ function Student360Content() {
 
               {/* Add Milestone Form */}
               <div className="p-3 rounded-2xl border border-zinc-200 bg-zinc-50/40 space-y-2">
-                <div className="text-[11px] font-bold text-zinc-700">Add Milestone:</div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="text-[11px] font-bold text-zinc-700">Add / Customize Year Milestone:</div>
+                <div className="grid grid-cols-3 gap-2">
                   <select
-                    value={newType}
-                    onChange={(e) =>
-                      setNewType(
-                        e.target.value as 'exam' | 'apply' | 'prep' | 'documents' | 'decide'
-                      )
-                    }
+                    value={newYearNumber}
+                    onChange={(e) => setNewYearNumber(Number(e.target.value))}
                     className="rounded-xl border border-zinc-200 bg-white p-2 text-xs font-semibold text-zinc-700"
                   >
-                    <option value="exam">Exam</option>
-                    <option value="apply">Apply</option>
-                    <option value="prep">Prep</option>
-                    <option value="documents">Documents</option>
-                    <option value="decide">Decide</option>
+                    {Array.from({ length: 10 }, (_, idx) => idx + 1).map((yr) => (
+                      <option key={yr} value={yr}>
+                        Year {yr}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={newType}
+                    onChange={(e) => setNewType(e.target.value as MilestoneTypeValue)}
+                    className="rounded-xl border border-zinc-200 bg-white p-2 text-xs font-semibold text-zinc-700"
+                  >
+                    {MILESTONE_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
 
                   <input
@@ -933,12 +1305,20 @@ function Student360Content() {
                   />
                 </div>
 
+                <input
+                  type="text"
+                  value={newExpectedOutcome}
+                  onChange={(e) => setNewExpectedOutcome(e.target.value)}
+                  placeholder="Expected outcome (optional)"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-800"
+                />
+
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Milestone title (e.g. CUET Registration)"
+                    placeholder="Milestone title (e.g. Complete Year 3 Summer Internship)"
                     className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900"
                   />
                   <button
@@ -951,23 +1331,33 @@ function Student360Content() {
                 </div>
               </div>
 
-              {/* Publish CTA Button */}
+              {/* Save Draft & Publish CTA Buttons */}
               {publishSuccess && (
                 <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-2.5 text-xs text-emerald-800 border border-emerald-200 animate-in fade-in">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Roadmap published and sent to student dashboard!</span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{publishSuccess}</span>
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={milestones.length === 0 || publishingRoadmap}
-                onClick={handlePublishRoadmap}
-                className="w-full rounded-full bg-indigo-600 py-3 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-40 transition-all flex items-center justify-center gap-2"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>{publishingRoadmap ? 'Publishing...' : 'Publish Roadmap to Student'}</span>
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={milestones.length === 0 || publishingRoadmap}
+                  onClick={() => handleSaveOrPublishRoadmap(false)}
+                  className="rounded-full border border-zinc-300 bg-white py-2.5 text-xs font-bold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 transition-all"
+                >
+                  Save Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={milestones.length === 0 || publishingRoadmap}
+                  onClick={() => handleSaveOrPublishRoadmap(true)}
+                  className="rounded-full bg-indigo-600 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{publishingRoadmap ? 'Saving...' : 'Publish 10-Yr Plan'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
   needsStudentIdentityPrompt,
   normalizeOptionalDob,
   normalizeOptionalPlace,
+  resolveAssessmentLevel,
 } from '@/lib/auth/signupSchema';
 
 const COOKIE_NAME = 'cc_session';
@@ -299,7 +300,7 @@ export async function verifyOtpAndLogin(
         role: 'student',
         plan: 'free',
         name: signupData ? signupData.name.trim() : null,
-        level: signupData?.educationLevel === 'School' ? 'UG' : null,
+        level: signupData ? resolveAssessmentLevel({ educationLevel: signupData.educationLevel }) : null,
         dob: normalizedDob,
         place: normalizedPlace,
         registeringAs: signupData ? signupData.registeringAs : null,
@@ -337,7 +338,10 @@ export async function verifyOtpAndLogin(
           registeringAs: signupData.registeringAs,
           educationLevel: signupData.educationLevel,
           currentClass: signupData.currentClass,
-          ...(signupData.educationLevel === 'School' && !existingUser!.level ? { level: 'UG' } : {}),
+          level: resolveAssessmentLevel({
+            educationLevel: signupData.educationLevel,
+            level: existingUser!.level,
+          }),
           updatedAt: now,
         })
         .where(eq(users.id, existingUser!.id));

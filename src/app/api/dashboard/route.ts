@@ -3,13 +3,14 @@ import { eq, and, desc, asc } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import { getCurrentUser } from '@/server/auth/session';
 import { users, studentProfiles } from '@/server/db/schema/users';
-import { roadmaps, roadmapMilestones } from '@/server/db/schema/roadmaps';
+import { roadmaps, roadmapMilestones, consultantPlanInputs } from '@/server/db/schema/roadmaps';
 import { sessions, consultants } from '@/server/db/schema/consultants';
 import { messages } from '@/server/db/schema/messages';
 import { savedColleges, colleges } from '@/server/db/schema/colleges';
 import { results, testSessions } from '@/server/db/schema/tests';
 import { payments } from '@/server/db/schema/payments';
 import { hasCompletedAllTestStages } from '@/server/scoring/service';
+import { parseJsonStringList } from '@/lib/roadmaps/careerPlanSchema';
 
 export async function GET() {
   try {
@@ -79,11 +80,14 @@ export async function GET() {
       };
     }
 
-    // 3. Fetch published roadmaps (Primary and Backup)
-    const publishedRoadmaps = await db
-      .select()
-      .from(roadmaps)
-      .where(and(eq(roadmaps.studentId, user.id), eq(roadmaps.isPublished, 1)));
+    // 3. Fetch published 10-year career plan roadmaps (strictly server-gated to paid users)
+    const isPaidUser = user.plan === 'paid';
+    const publishedRoadmaps = isPaidUser
+      ? await db
+          .select()
+          .from(roadmaps)
+          .where(and(eq(roadmaps.studentId, user.id), eq(roadmaps.isPublished, 1)))
+      : [];
 
     const primaryRoadmapRecord = publishedRoadmaps.find((r) => r.planType === 'primary');
     const backupRoadmapRecord = publishedRoadmaps.find((r) => r.planType === 'backup');
@@ -96,7 +100,7 @@ export async function GET() {
         .select()
         .from(roadmapMilestones)
         .where(eq(roadmapMilestones.roadmapId, primaryRoadmapRecord.id))
-        .orderBy(asc(roadmapMilestones.orderIndex));
+        .orderBy(asc(roadmapMilestones.yearNumber), asc(roadmapMilestones.orderIndex));
     }
 
     if (backupRoadmapRecord) {
@@ -104,11 +108,19 @@ export async function GET() {
         .select()
         .from(roadmapMilestones)
         .where(eq(roadmapMilestones.roadmapId, backupRoadmapRecord.id))
-        .orderBy(asc(roadmapMilestones.orderIndex));
+        .orderBy(asc(roadmapMilestones.yearNumber), asc(roadmapMilestones.orderIndex));
     }
 
+    const [consultantInputRecord] = isPaidUser && publishedRoadmaps.length > 0
+      ? await db
+          .select()
+          .from(consultantPlanInputs)
+          .where(eq(consultantPlanInputs.studentId, user.id))
+          .orderBy(desc(consultantPlanInputs.updatedAt))
+          .limit(1)
+      : [];
+
     // Determine Next Step Hero
-    // Find earliest pending/in_progress milestone from primary roadmap
     let nextStepHero = null;
     if (primaryMilestones.length > 0) {
       const pendingMilestone = primaryMilestones.find((m) => m.status !== 'completed');
@@ -120,6 +132,9 @@ export async function GET() {
           description: pendingMilestone.description,
           type: pendingMilestone.type,
           deadline: pendingMilestone.deadline,
+          yearNumber: pendingMilestone.yearNumber,
+          stageLabel: pendingMilestone.stageLabel,
+          expectedOutcome: pendingMilestone.expectedOutcome,
           daysLeft: Math.max(0, daysLeft),
           status: pendingMilestone.status,
         };
@@ -252,6 +267,35 @@ export async function GET() {
       assignedConsultant,
       roadmap: {
         hasRoadmap: publishedRoadmaps.length > 0,
+        primaryMeta: primaryRoadmapRecord
+          ? {
+              id: primaryRoadmapRecord.id,
+              title: primaryRoadmapRecord.title,
+              visionSummary: primaryRoadmapRecord.visionSummary,
+              horizonYears: primaryRoadmapRecord.horizonYears,
+              publishedAt: primaryRoadmapRecord.publishedAt,
+            }
+          : null,
+        backupMeta: backupRoadmapRecord
+          ? {
+              id: backupRoadmapRecord.id,
+              title: backupRoadmapRecord.title,
+              visionSummary: backupRoadmapRecord.visionSummary,
+              horizonYears: backupRoadmapRecord.horizonYears,
+              publishedAt: backupRoadmapRecord.publishedAt,
+            }
+          : null,
+        consultantPlanSummary: consultantInputRecord
+          ? {
+              targetCareer: consultantInputRecord.targetCareer,
+              backupCareer: consultantInputRecord.backupCareer,
+              studyGeography: consultantInputRecord.studyGeography,
+              postDegreeTrack: consultantInputRecord.postDegreeTrack,
+              targetExams: parseJsonStringList(consultantInputRecord.targetExamsJson),
+              skillGaps: parseJsonStringList(consultantInputRecord.skillGapsJson),
+              consultantSummary: consultantInputRecord.consultantSummary,
+            }
+          : null,
         primary: primaryMilestones,
         backup: backupMilestones,
       },

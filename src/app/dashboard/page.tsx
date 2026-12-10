@@ -9,7 +9,6 @@ import {
   Video,
   MessageSquare,
   CheckCircle2,
-  Circle,
   ArrowRight,
   Sparkles,
   AlertCircle,
@@ -27,14 +26,23 @@ import { BookingModal } from '@/components/booking/BookingModal';
 import { ChatDrawer } from '@/components/chat/ChatDrawer';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import {
+  ConsultantPlanSummary,
+  TenYearCareerPlanTimeline,
+  TimelinePlanMeta,
+} from '@/components/roadmaps/TenYearCareerPlanTimeline';
 import { formatEducationSummary } from '@/lib/auth/signupSchema';
 
 interface Milestone {
   id: string;
   orderIndex: number;
+  yearNumber?: number | null;
+  stageLabel?: string | null;
   type: string;
   title: string;
   description?: string;
+  expectedOutcome?: string | null;
+  estimatedCostBand?: string | null;
   deadline: string;
   status: 'pending' | 'in_progress' | 'completed';
 }
@@ -100,6 +108,9 @@ interface DashboardState {
   } | null;
   roadmap: {
     hasRoadmap: boolean;
+    primaryMeta?: TimelinePlanMeta | null;
+    backupMeta?: TimelinePlanMeta | null;
+    consultantPlanSummary?: ConsultantPlanSummary | null;
     primary: Milestone[];
     backup: Milestone[];
   };
@@ -126,7 +137,6 @@ export default function StudentDashboardPage() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<DashboardState | null>(null);
-  const [roadmapTab, setRoadmapTab] = useState<'primary' | 'backup'>('primary');
   const [bookingOpen, setBookingOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -207,7 +217,25 @@ export default function StudentDashboardPage() {
 
   const user = data.user;
   const isPaid = user.plan === 'paid';
-  const milestones = roadmapTab === 'primary' ? data.roadmap.primary : data.roadmap.backup;
+
+  const handleMilestoneStatusChange = (
+    milestoneId: string,
+    status: 'pending' | 'in_progress' | 'completed'
+  ) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      const updateList = (list: Milestone[]) =>
+        list.map((m) => (m.id === milestoneId ? { ...m, status } : m));
+      return {
+        ...prev,
+        roadmap: {
+          ...prev.roadmap,
+          primary: updateList(prev.roadmap.primary),
+          backup: updateList(prev.roadmap.backup),
+        },
+      };
+    });
+  };
 
   const formatISTDate = (isoString: string) => {
     return new Date(isoString).toLocaleDateString('en-IN', {
@@ -379,112 +407,18 @@ export default function StudentDashboardPage() {
 
         {/* 2-Column Desktop Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Main Column: Published Roadmap */}
+          {/* Main Column: Published 10-Year Career Plan */}
           <div className="lg:col-span-8 space-y-6">
-            <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 sm:p-7 shadow-xs space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-                    Strategy Execution
-                  </div>
-                  <h3 className="text-lg font-bold text-zinc-950">Action Roadmap</h3>
-                </div>
-
-                {/* Primary / Backup Toggle */}
-                <div className="flex items-center rounded-full bg-zinc-100 p-1 border border-zinc-200/60 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setRoadmapTab('primary')}
-                    className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                      roadmapTab === 'primary'
-                        ? 'bg-white text-indigo-700 shadow-xs'
-                        : 'text-zinc-600 hover:text-zinc-900'
-                    }`}
-                  >
-                    Primary Plan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRoadmapTab('backup')}
-                    className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                      roadmapTab === 'backup'
-                        ? 'bg-white text-indigo-700 shadow-xs'
-                        : 'text-zinc-600 hover:text-zinc-900'
-                    }`}
-                  >
-                    Backup Plan
-                  </button>
-                </div>
-              </div>
-
-              {milestones.length === 0 ? (
-                /* Empty State for Roadmap */
-                <div className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center space-y-2">
-                  <div className="text-xs font-bold text-zinc-800">
-                    No published {roadmapTab} roadmap milestones yet.
-                  </div>
-                  <p className="text-xs text-zinc-600 max-w-sm mx-auto">
-                    {isPaid
-                      ? 'Your mentor will review your assessment results and publish your tailored plan during your 1-on-1 strategy call.'
-                      : 'Milestone tracking is unlocked with Career Plan.'}
-                  </p>
-                  {!isPaid && (
-                    <Link
-                      href="/pricing"
-                      className="inline-block rounded-full bg-indigo-600 px-5 py-2 text-xs font-semibold text-white mt-2"
-                    >
-                      Unlock Career Plan
-                    </Link>
-                  )}
-                </div>
-              ) : (
-                /* Milestone Timeline */
-                <div className="space-y-4 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-zinc-200">
-                  {milestones.map((m) => {
-                    const isDone = m.status === 'completed';
-                    const isInProgress = m.status === 'in_progress';
-
-                    return (
-                      <div key={m.id} className="relative flex items-start gap-4 pl-1">
-                        {/* Status Icon Marker */}
-                        <div className={`flex h-7 w-7 items-center justify-center rounded-full border-2 bg-white shrink-0 z-10 ${
-                          isDone
-                            ? 'border-emerald-600 text-emerald-600'
-                            : isInProgress
-                            ? 'border-indigo-600 text-indigo-600 ring-4 ring-indigo-50'
-                            : 'border-zinc-300 text-zinc-400'
-                        }`}>
-                          {isDone ? (
-                            <CheckCircle2 className="h-4 w-4" />
-                          ) : (
-                            <Circle className="h-3 w-3 fill-current" />
-                          )}
-                        </div>
-
-                        {/* Milestone Card */}
-                        <div className="w-full rounded-2xl border border-zinc-100 bg-zinc-50/50 p-4 space-y-1.5 hover:bg-white hover:border-zinc-200 transition-all">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-[10px] uppercase tracking-wider text-indigo-600">
-                              {m.type}
-                            </span>
-                            <span className="font-mono text-zinc-600 text-[11px]">
-                              {formatISTDate(m.deadline)}
-                            </span>
-                          </div>
-
-                          <h4 className="text-sm font-bold text-zinc-950">{m.title}</h4>
-                          {m.description && (
-                            <p className="text-xs text-zinc-600 leading-relaxed">
-                              {m.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <TenYearCareerPlanTimeline
+              primary={data.roadmap.primary}
+              backup={data.roadmap.backup}
+              primaryMeta={data.roadmap.primaryMeta}
+              backupMeta={data.roadmap.backupMeta}
+              consultantSummary={data.roadmap.consultantPlanSummary}
+              allowStatusUpdate={isPaid}
+              onMilestoneStatusChange={handleMilestoneStatusChange}
+              isPaid={isPaid}
+            />
           </div>
 
           {/* Side Rail (Desktop): Student Details, Active Plan, Session, Chat, Saved Colleges */}
@@ -532,6 +466,7 @@ export default function StudentDashboardPage() {
                         educationLevel: user.educationLevel,
                         currentClass: user.currentClass,
                         course: user.course,
+                        level: user.level,
                       }) || user.level}
                     </span>
                   </div>

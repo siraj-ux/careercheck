@@ -5,7 +5,7 @@ import { db } from '@/server/db/client';
 import { getCurrentUser } from '@/server/auth/session';
 import { users, studentProfiles } from '@/server/db/schema/users';
 import { testSessions } from '@/server/db/schema/tests';
-import { roadmaps, roadmapMilestones } from '@/server/db/schema/roadmaps';
+import { roadmaps, roadmapMilestones, consultantPlanInputs } from '@/server/db/schema/roadmaps';
 import { notes } from '@/server/db/schema/consultants';
 import {
   assertConsultantAccessToStudent,
@@ -20,9 +20,13 @@ import {
 } from '@/server/scoring/service';
 import {
   generateFinalReportPdf,
+  PdfCareerPlanStrategy,
   PdfNote,
   PdfRoadmapMilestone,
 } from '@/server/reports/pdf';
+import { getStudentMarklistsMeta } from '@/server/profile/marklists';
+import { parseTermMarksJson } from '@/lib/auth/signupSchema';
+import { parseJsonStringList } from '@/lib/roadmaps/careerPlanSchema';
 
 const pdfQuerySchema = z.object({
   studentId: z.string().min(1).optional(),
@@ -150,11 +154,14 @@ export async function GET(req: NextRequest) {
       .where(eq(studentProfiles.userId, targetStudentId))
       .limit(1);
 
+    const marklists = await getStudentMarklistsMeta(targetStudentId);
+
     let primaryRoadmap: PdfRoadmapMilestone[] = [];
     let backupRoadmap: PdfRoadmapMilestone[] = [];
     let sharedNotes: PdfNote[] = [];
+    let careerPlanStrategy: PdfCareerPlanStrategy | null = null;
 
-    // Gate roadmaps & counselor notes on paid plan (or consultant/admin preview)
+    // Gate roadmaps, 10-year career plan & counselor notes on paid plan (or consultant/admin preview)
     if (!report.isLocked) {
       const roadmapRows = await db
         .select()
@@ -176,10 +183,14 @@ export async function GET(req: NextRequest) {
             deadline: roadmapMilestones.deadline,
             status: roadmapMilestones.status,
             description: roadmapMilestones.description,
+            yearNumber: roadmapMilestones.yearNumber,
+            stageLabel: roadmapMilestones.stageLabel,
+            expectedOutcome: roadmapMilestones.expectedOutcome,
+            estimatedCostBand: roadmapMilestones.estimatedCostBand,
           })
           .from(roadmapMilestones)
           .where(eq(roadmapMilestones.roadmapId, primaryRow.id))
-          .orderBy(asc(roadmapMilestones.orderIndex));
+          .orderBy(asc(roadmapMilestones.yearNumber), asc(roadmapMilestones.orderIndex));
       }
 
       if (backupRow) {
@@ -190,10 +201,37 @@ export async function GET(req: NextRequest) {
             deadline: roadmapMilestones.deadline,
             status: roadmapMilestones.status,
             description: roadmapMilestones.description,
+            yearNumber: roadmapMilestones.yearNumber,
+            stageLabel: roadmapMilestones.stageLabel,
+            expectedOutcome: roadmapMilestones.expectedOutcome,
+            estimatedCostBand: roadmapMilestones.estimatedCostBand,
           })
           .from(roadmapMilestones)
           .where(eq(roadmapMilestones.roadmapId, backupRow.id))
-          .orderBy(asc(roadmapMilestones.orderIndex));
+          .orderBy(asc(roadmapMilestones.yearNumber), asc(roadmapMilestones.orderIndex));
+      }
+
+      const [planInputRow] = await db
+        .select()
+        .from(consultantPlanInputs)
+        .where(eq(consultantPlanInputs.studentId, targetStudentId))
+        .orderBy(desc(consultantPlanInputs.updatedAt))
+        .limit(1);
+
+      if (planInputRow || primaryRow || backupRow) {
+        careerPlanStrategy = {
+          primaryTitle: primaryRow?.title ?? null,
+          primaryVision: primaryRow?.visionSummary ?? null,
+          backupTitle: backupRow?.title ?? null,
+          backupVision: backupRow?.visionSummary ?? null,
+          targetCareer: planInputRow?.targetCareer ?? null,
+          backupCareer: planInputRow?.backupCareer ?? null,
+          studyGeography: planInputRow?.studyGeography ?? null,
+          postDegreeTrack: planInputRow?.postDegreeTrack ?? null,
+          targetExams: parseJsonStringList(planInputRow?.targetExamsJson),
+          skillGaps: parseJsonStringList(planInputRow?.skillGapsJson),
+          consultantSummary: planInputRow?.consultantSummary ?? null,
+        };
       }
 
       sharedNotes = await db
@@ -222,6 +260,12 @@ export async function GET(req: NextRequest) {
         board: profile?.board ?? null,
         stream: profile?.stream ?? null,
         marksPercent: profile?.marksPercent ?? null,
+        pgSpecialisation: profile?.pgSpecialisation ?? null,
+        pgGradYear: profile?.pgGradYear ?? null,
+        pgCgpaOrPercent: profile?.pgCgpaOrPercent ?? null,
+        termMarksType: profile?.termMarksType ?? null,
+        termMarks: parseTermMarksJson(profile?.termMarksJson),
+        marklists,
         interests: parseStringArray(profile?.interestsJson),
         preferredCities: parseStringArray(profile?.preferredCitiesJson),
       },
@@ -229,6 +273,7 @@ export async function GET(req: NextRequest) {
       primaryRoadmap,
       backupRoadmap,
       sharedNotes,
+      careerPlanStrategy,
     });
 
     const safeBaseName = (studentUser.name || 'Student')

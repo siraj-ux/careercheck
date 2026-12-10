@@ -17,6 +17,8 @@ import { courses } from '@/server/db/schema/courses';
 import { auditLogs } from '@/server/db/schema/system';
 import { NotificationService } from '@/server/notifications/service';
 import { getFullReportForAdmin } from '@/server/scoring/service';
+import { parseTermMarksJson } from '@/lib/auth/signupSchema';
+import { getStudentMarklistsMeta } from '@/server/profile/marklists';
 import { PRICING_PLANS } from '@/config/pricing';
 import {
   SECTION_META,
@@ -1388,6 +1390,8 @@ export class AdminService {
       .where(eq(studentProfiles.userId, studentId))
       .limit(1);
 
+    const marklists = await getStudentMarklistsMeta(studentId);
+
     const [paymentRecords, sessionRecords, counselingSessions, activeConsultantsRaw] = await Promise.all([
       db
         .select()
@@ -1601,6 +1605,8 @@ export class AdminService {
         phone: studentUser.phone,
         dob: studentUser.dob,
         level: studentUser.level,
+        educationLevel: studentUser.educationLevel,
+        currentClass: studentUser.currentClass,
         plan: studentUser.plan,
         createdAt: studentUser.createdAt,
         updatedAt: studentUser.updatedAt,
@@ -1611,6 +1617,14 @@ export class AdminService {
             board: profile.board,
             stream: profile.stream,
             marksPercent: profile.marksPercent,
+            academicCompleted:
+              profile.academicCompleted === null || profile.academicCompleted === undefined
+                ? null
+                : Boolean(profile.academicCompleted),
+            termMarksType: profile.termMarksType ?? null,
+            termMarks: parseTermMarksJson(profile.termMarksJson),
+            marklists,
+            marklist: marklists[marklists.length - 1] ?? null,
             pgDegree: profile.pgDegree,
             pgSpecialisation: profile.pgSpecialisation,
             pgGradYear: profile.pgGradYear,

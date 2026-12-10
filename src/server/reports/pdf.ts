@@ -8,7 +8,13 @@ import {
   SpectrumKey,
 } from '@/config/scoring';
 import { FEATURES } from '@/config/features';
-import { formatEducationSummary } from '@/lib/auth/signupSchema';
+import {
+  MarklistMeta,
+  TermMarkEntry,
+  TermMarksType,
+  formatEducationSummary,
+  formatTermMarksSummary,
+} from '@/lib/auth/signupSchema';
 
 export interface PdfStudentInfo {
   name: string | null;
@@ -24,9 +30,22 @@ export interface PdfStudentInfo {
   board?: string | null;
   stream?: string | null;
   marksPercent?: number | null;
+  pgSpecialisation?: string | null;
+  pgGradYear?: number | null;
+  pgCgpaOrPercent?: string | null;
+  termMarksType?: TermMarksType | null;
+  termMarks?: TermMarkEntry[];
+  marklists?: MarklistMeta[];
   interests?: string[];
   preferredCities?: string[];
 }
+
+import {
+  POST_DEGREE_TRACK_LABELS,
+  PostDegreeTrack,
+  STUDY_GEOGRAPHY_LABELS,
+  StudyGeography,
+} from '@/lib/roadmaps/careerPlanSchema';
 
 export interface PdfRoadmapMilestone {
   title: string;
@@ -34,6 +53,24 @@ export interface PdfRoadmapMilestone {
   deadline: string;
   status: string;
   description?: string | null;
+  yearNumber?: number | null;
+  stageLabel?: string | null;
+  expectedOutcome?: string | null;
+  estimatedCostBand?: string | null;
+}
+
+export interface PdfCareerPlanStrategy {
+  primaryTitle?: string | null;
+  primaryVision?: string | null;
+  backupTitle?: string | null;
+  backupVision?: string | null;
+  targetCareer?: string | null;
+  backupCareer?: string | null;
+  studyGeography?: string | null;
+  postDegreeTrack?: string | null;
+  targetExams?: string[];
+  skillGaps?: string[];
+  consultantSummary?: string | null;
 }
 
 export interface PdfNote {
@@ -48,6 +85,7 @@ export interface BuildReportPdfInput {
   primaryRoadmap?: PdfRoadmapMilestone[];
   backupRoadmap?: PdfRoadmapMilestone[];
   sharedNotes?: PdfNote[];
+  careerPlanStrategy?: PdfCareerPlanStrategy | null;
 }
 
 const COLORS = {
@@ -276,7 +314,14 @@ function formatIsoDate(iso: string | null | undefined): string {
  * Respects server-side gating: locked sections (`null` in ReportPayload) are omitted automatically.
  */
 export async function generateFinalReportPdf(input: BuildReportPdfInput): Promise<Uint8Array> {
-  const { student, report, primaryRoadmap = [], backupRoadmap = [], sharedNotes = [] } = input;
+  const {
+    student,
+    report,
+    primaryRoadmap = [],
+    backupRoadmap = [],
+    sharedNotes = [],
+    careerPlanStrategy = null,
+  } = input;
 
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica);
@@ -338,6 +383,7 @@ export async function generateFinalReportPdf(input: BuildReportPdfInput): Promis
     educationLevel: student.educationLevel,
     currentClass: student.currentClass,
     course: student.course,
+    level: student.level,
   });
   cursor.drawKeyValueRow('Education Stage', eduSummary || student.level || 'UG');
   if (student.place) cursor.drawKeyValueRow('Place', student.place);
@@ -347,6 +393,40 @@ export async function generateFinalReportPdf(input: BuildReportPdfInput): Promis
       'Academic Stream',
       `${student.board || ''}${student.board && student.stream ? ' - ' : ''}${student.stream || ''}${student.marksPercent != null ? ` (${student.marksPercent}%)` : ''}`
     );
+  } else if (student.course || student.pgSpecialisation || student.pgCgpaOrPercent) {
+    const ugDetail = [
+      student.course || null,
+      student.pgSpecialisation || null,
+      student.pgGradYear ? `Batch ${student.pgGradYear}` : null,
+      student.pgCgpaOrPercent || (student.marksPercent != null ? `${student.marksPercent}%` : null),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (ugDetail) {
+      cursor.drawKeyValueRow('UG Academics', ugDetail);
+    }
+  } else if (student.marksPercent != null) {
+    cursor.drawKeyValueRow('Marks %', `${student.marksPercent}%`);
+  }
+  const termMarksSummary = formatTermMarksSummary(student.termMarks);
+  if (termMarksSummary) {
+    const termHeading =
+      student.termMarksType === 'year'
+        ? 'Year-wise Marks'
+        : student.termMarksType === 'semester'
+          ? 'Semester-wise Marks'
+          : 'Class-wise Marks';
+    cursor.drawKeyValueRow(termHeading, termMarksSummary);
+  }
+  if (student.marklists && student.marklists.length > 0) {
+    const marklistNames = student.marklists
+      .map((m) =>
+        m.marklistName && m.fileName && m.marklistName !== m.fileName
+          ? `${m.marklistName} (${m.fileName})`
+          : m.marklistName || m.fileName
+      )
+      .join(', ');
+    cursor.drawKeyValueRow('Marklist Files', marklistNames);
   }
   if (student.interests && student.interests.length > 0) {
     cursor.drawKeyValueRow('Stated Interests', student.interests.join(', '));
@@ -478,44 +558,92 @@ export async function generateFinalReportPdf(input: BuildReportPdfInput): Promis
     }
   }
 
-  // 8. Personalized Action Roadmap & Counselor Guidance
-  if (primaryRoadmap.length > 0 || backupRoadmap.length > 0 || sharedNotes.length > 0) {
-    cursor.drawSectionTitle('Action Roadmap & Counselor Guidance');
+  // 8. 10-Year Career Plan & Counselor Guidance
+  const renderMilestoneGroup = (
+    heading: string,
+    vision: string | null | undefined,
+    items: PdfRoadmapMilestone[]
+  ) => {
+    cursor.drawParagraph(heading, { size: 9.8, font: bold, color: COLORS.indigo });
+    if (vision) {
+      cursor.drawParagraph(vision, { size: 8.8, color: COLORS.slate700, indent: 8 });
+    }
+    items.forEach((m, idx) => {
+      const yearPrefix = m.yearNumber ? `Year ${m.yearNumber}` : `#${idx + 1}`;
+      const stagePart = m.stageLabel ? ` (${m.stageLabel})` : '';
+      cursor.drawParagraph(
+        `${yearPrefix}${stagePart}: ${m.title} [${m.type.toUpperCase()} - ${m.status}] (Due: ${formatIsoDate(m.deadline)})`,
+        { size: 9, font: bold, color: COLORS.slate950, indent: 8 }
+      );
+      if (m.description) {
+        cursor.drawParagraph(m.description, { size: 8.5, color: COLORS.slate700, indent: 16 });
+      }
+      if (m.expectedOutcome || m.estimatedCostBand) {
+        const metaLine = [
+          m.expectedOutcome ? `Outcome: ${m.expectedOutcome}` : null,
+          m.estimatedCostBand ? `Est. Cost: ${m.estimatedCostBand}` : null,
+        ]
+          .filter(Boolean)
+          .join(' | ');
+        cursor.drawParagraph(metaLine, { size: 8.3, color: COLORS.slate500, indent: 16 });
+      }
+    });
+    cursor.y -= 4;
+  };
 
-    if (primaryRoadmap.length > 0) {
-      cursor.drawParagraph('Primary Plan Milestones', {
-        size: 9.5,
-        font: bold,
-        color: COLORS.indigo,
-      });
-      primaryRoadmap.forEach((m, idx) => {
-        cursor.drawParagraph(
-          `${idx + 1}. ${m.title} [${m.type.toUpperCase()} - ${m.status}] (Due: ${formatIsoDate(m.deadline)})`,
-          { size: 9, font: bold, color: COLORS.slate950, indent: 8 }
-        );
-        if (m.description) {
-          cursor.drawParagraph(m.description, { size: 8.5, color: COLORS.slate700, indent: 16 });
-        }
-      });
+  if (
+    careerPlanStrategy ||
+    primaryRoadmap.length > 0 ||
+    backupRoadmap.length > 0 ||
+    sharedNotes.length > 0
+  ) {
+    cursor.drawSectionTitle('8. 10-Year Career Plan & Counselor Guidance');
+
+    if (careerPlanStrategy) {
+      if (careerPlanStrategy.targetCareer) {
+        cursor.drawKeyValueRow('Target Career', careerPlanStrategy.targetCareer);
+      }
+      if (careerPlanStrategy.backupCareer) {
+        cursor.drawKeyValueRow('Backup Career', careerPlanStrategy.backupCareer);
+      }
+      if (careerPlanStrategy.studyGeography) {
+        const geoLabel =
+          STUDY_GEOGRAPHY_LABELS[careerPlanStrategy.studyGeography as StudyGeography] ||
+          careerPlanStrategy.studyGeography;
+        cursor.drawKeyValueRow('Study Geography', geoLabel);
+      }
+      if (careerPlanStrategy.postDegreeTrack) {
+        const trackLabel =
+          POST_DEGREE_TRACK_LABELS[careerPlanStrategy.postDegreeTrack as PostDegreeTrack] ||
+          careerPlanStrategy.postDegreeTrack;
+        cursor.drawKeyValueRow('Post-Degree Track', trackLabel);
+      }
+      if (careerPlanStrategy.targetExams && careerPlanStrategy.targetExams.length > 0) {
+        cursor.drawKeyValueRow('Target Exams', careerPlanStrategy.targetExams.join(', '));
+      }
+      if (careerPlanStrategy.skillGaps && careerPlanStrategy.skillGaps.length > 0) {
+        cursor.drawKeyValueRow('Focus Skill Areas', careerPlanStrategy.skillGaps.join(', '));
+      }
+      if (careerPlanStrategy.consultantSummary) {
+        cursor.drawKeyValueRow('Mentor Strategy', careerPlanStrategy.consultantSummary);
+      }
       cursor.y -= 4;
     }
 
+    if (primaryRoadmap.length > 0) {
+      renderMilestoneGroup(
+        careerPlanStrategy?.primaryTitle || 'Primary 10-Year Career Plan Milestones',
+        careerPlanStrategy?.primaryVision,
+        primaryRoadmap
+      );
+    }
+
     if (backupRoadmap.length > 0) {
-      cursor.drawParagraph('Backup Plan Milestones', {
-        size: 9.5,
-        font: bold,
-        color: COLORS.indigo,
-      });
-      backupRoadmap.forEach((m, idx) => {
-        cursor.drawParagraph(
-          `${idx + 1}. ${m.title} [${m.type.toUpperCase()} - ${m.status}] (Due: ${formatIsoDate(m.deadline)})`,
-          { size: 9, font: bold, color: COLORS.slate950, indent: 8 }
-        );
-        if (m.description) {
-          cursor.drawParagraph(m.description, { size: 8.5, color: COLORS.slate700, indent: 16 });
-        }
-      });
-      cursor.y -= 4;
+      renderMilestoneGroup(
+        careerPlanStrategy?.backupTitle || 'Backup 10-Year Career Plan Milestones',
+        careerPlanStrategy?.backupVision,
+        backupRoadmap
+      );
     }
 
     if (sharedNotes.length > 0) {

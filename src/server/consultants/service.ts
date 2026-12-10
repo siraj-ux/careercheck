@@ -5,9 +5,21 @@ import { users, studentProfiles } from '@/server/db/schema/users';
 import { consultants, sessions, notes } from '@/server/db/schema/consultants';
 import { careerMatches } from '@/server/db/schema/careers';
 import { results, testSessions } from '@/server/db/schema/tests';
-import { roadmaps, roadmapMilestones } from '@/server/db/schema/roadmaps';
+import { roadmaps, roadmapMilestones, consultantPlanInputs } from '@/server/db/schema/roadmaps';
 import { auditLogs } from '@/server/db/schema/system';
 import { NotificationService } from '@/server/notifications/service';
+import { parseTermMarksJson } from '@/lib/auth/signupSchema';
+import { getStudentMarklistsMeta } from '@/server/profile/marklists';
+import {
+  ConsultantPlanInputData,
+  PostDegreeTrack,
+  SaveRoadmapPayload,
+  StudyGeography,
+  getPhaseLabelForYear,
+  parseJsonStringList,
+} from '@/lib/roadmaps/careerPlanSchema';
+import { generateTenYearCareerPlanDrafts } from '@/server/roadmaps/careerPlanGenerator';
+import { getFullReportForAdmin } from '@/server/scoring/service';
 
 export class ConsultantForbiddenError extends Error {
   status = 403;
@@ -249,6 +261,7 @@ export class ConsultantService {
     );
 
     const [studentUser] = await db.select().from(users).where(eq(users.id, studentId)).limit(1);
+    const marklists = await getStudentMarklistsMeta(studentId);
 
     // 1. Assessment Results (only expose completion status when linked session is completed)
     const [resultRow] = await db
@@ -302,13 +315,25 @@ export class ConsultantService {
         .orderBy(asc(roadmapMilestones.orderIndex));
     }
 
-    // 5. Next Session
-    const [nextSession] = await db
-      .select()
-      .from(sessions)
-      .where(and(eq(sessions.studentId, studentId), eq(sessions.consultantId, consultant.id)))
-      .orderBy(desc(sessions.scheduledAt))
-      .limit(1);
+    // 5. Next Session & Consultant 10-Year Plan Inputs
+    const [[nextSession], [planInputRow]] = await Promise.all([
+      db
+        .select()
+        .from(sessions)
+        .where(and(eq(sessions.studentId, studentId), eq(sessions.consultantId, consultant.id)))
+        .orderBy(desc(sessions.scheduledAt))
+        .limit(1),
+      db
+        .select()
+        .from(consultantPlanInputs)
+        .where(
+          and(
+            eq(consultantPlanInputs.studentId, studentId),
+            eq(consultantPlanInputs.consultantId, consultant.id)
+          )
+        )
+        .limit(1),
+    ]);
 
     return {
       student: studentUser
@@ -318,6 +343,8 @@ export class ConsultantService {
             phone: studentUser.phone,
             dob: studentUser.dob,
             level: studentUser.level,
+            educationLevel: studentUser.educationLevel,
+            currentClass: studentUser.currentClass,
             plan: studentUser.plan,
           }
         : {
@@ -326,6 +353,8 @@ export class ConsultantService {
             phone: '',
             dob: null,
             level: 'UG' as const,
+            educationLevel: null,
+            currentClass: null,
             plan: 'free' as const,
           },
       profile: profile
@@ -334,6 +363,14 @@ export class ConsultantService {
             board: profile.board,
             stream: profile.stream,
             marksPercent: profile.marksPercent,
+            academicCompleted:
+              profile.academicCompleted === null || profile.academicCompleted === undefined
+                ? null
+                : Boolean(profile.academicCompleted),
+            termMarksType: profile.termMarksType ?? null,
+            termMarks: parseTermMarksJson(profile.termMarksJson),
+            marklists,
+            marklist: marklists[marklists.length - 1] ?? null,
             pgDegree: profile.pgDegree,
             pgSpecialisation: profile.pgSpecialisation,
             pgGradYear: profile.pgGradYear,
@@ -368,15 +405,35 @@ export class ConsultantService {
         consultantNotes: m.consultantNotes,
       })),
       notes: consultantNotes,
+      consultantPlanInput: planInputRow
+        ? {
+            id: planInputRow.id,
+            targetCareer: planInputRow.targetCareer,
+            backupCareer: planInputRow.backupCareer,
+            studyGeography: planInputRow.studyGeography as StudyGeography,
+            postDegreeTrack: planInputRow.postDegreeTrack as PostDegreeTrack,
+            targetExams: parseJsonStringList(planInputRow.targetExamsJson),
+            skillGaps: parseJsonStringList(planInputRow.skillGapsJson),
+            familyConstraints: planInputRow.familyConstraints,
+            consultantSummary: planInputRow.consultantSummary,
+            updatedAt: planInputRow.updatedAt,
+          }
+        : null,
       roadmap: {
         primary: {
           roadmapId: primaryRoadmap?.id || null,
+          horizonYears: primaryRoadmap?.horizonYears ?? 10,
+          title: primaryRoadmap?.title || null,
+          visionSummary: primaryRoadmap?.visionSummary || null,
           isPublished: primaryRoadmap?.isPublished === 1,
           publishedAt: primaryRoadmap?.publishedAt || null,
           milestones: primaryMilestones,
         },
         backup: {
           roadmapId: backupRoadmap?.id || null,
+          horizonYears: backupRoadmap?.horizonYears ?? 10,
+          title: backupRoadmap?.title || null,
+          visionSummary: backupRoadmap?.visionSummary || null,
           isPublished: backupRoadmap?.isPublished === 1,
           publishedAt: backupRoadmap?.publishedAt || null,
           milestones: backupMilestones,
@@ -477,23 +534,106 @@ export class ConsultantService {
   }
 
   /**
+   * Shared transactional writer for Primary or Backup 10-year roadmaps.
+   */
+  private static async upsertRoadmapWithMilestones(params: {
+    studentId: string;
+    consultantId: string;
+    data: SaveRoadmapPayload;
+    intakeSnapshotJson?: string | null;
+    now: string;
+  }): Promise<{ roadmapId: string; isPublished: boolean }> {
+    const { studentId, consultantId, data, intakeSnapshotJson, now } = params;
+
+    const planType = data.planType ?? 'primary';
+    const shouldPublish = Boolean(data.publish);
+    let finalRoadmapId = '';
+    let finalPublished = shouldPublish;
+
+    await db.transaction(async (tx) => {
+      const [existingRoadmap] = await tx
+        .select()
+        .from(roadmaps)
+        .where(
+          and(
+            eq(roadmaps.studentId, studentId),
+            eq(roadmaps.consultantId, consultantId),
+            eq(roadmaps.planType, planType)
+          )
+        )
+        .limit(1);
+
+      if (!existingRoadmap) {
+        finalRoadmapId = crypto.randomUUID();
+        await tx.insert(roadmaps).values({
+          id: finalRoadmapId,
+          studentId,
+          consultantId,
+          planType,
+          horizonYears: data.horizonYears ?? 10,
+          title: data.title ?? null,
+          visionSummary: data.visionSummary ?? null,
+          intakeSnapshotJson: intakeSnapshotJson ?? null,
+          isPublished: shouldPublish ? 1 : 0,
+          publishedAt: shouldPublish ? now : null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      } else {
+        finalRoadmapId = existingRoadmap.id;
+        finalPublished = shouldPublish || existingRoadmap.isPublished === 1;
+        await tx
+          .update(roadmaps)
+          .set({
+            horizonYears: data.horizonYears ?? existingRoadmap.horizonYears,
+            ...(data.title !== undefined ? { title: data.title } : {}),
+            ...(data.visionSummary !== undefined ? { visionSummary: data.visionSummary } : {}),
+            ...(intakeSnapshotJson !== undefined ? { intakeSnapshotJson } : {}),
+            isPublished: shouldPublish ? 1 : existingRoadmap.isPublished,
+            publishedAt: shouldPublish ? now : existingRoadmap.publishedAt,
+            updatedAt: now,
+          })
+          .where(eq(roadmaps.id, finalRoadmapId));
+      }
+
+      await tx.delete(roadmapMilestones).where(eq(roadmapMilestones.roadmapId, finalRoadmapId));
+
+      const sortedMilestones = [...data.milestones].sort(
+        (a, b) => (a.yearNumber ?? 1) - (b.yearNumber ?? 1)
+      );
+
+      for (let i = 0; i < sortedMilestones.length; i++) {
+        const m = sortedMilestones[i];
+        const yr = m.yearNumber ?? 1;
+        await tx.insert(roadmapMilestones).values({
+          id: m.id || crypto.randomUUID(),
+          roadmapId: finalRoadmapId,
+          orderIndex: i + 1,
+          yearNumber: yr,
+          stageLabel: m.stageLabel?.trim() || getPhaseLabelForYear(yr),
+          type: m.type,
+          title: m.title,
+          description: m.description || null,
+          expectedOutcome: m.expectedOutcome || null,
+          estimatedCostBand: m.estimatedCostBand || null,
+          deadline: m.deadline,
+          status: m.status || 'pending',
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+    });
+
+    return { roadmapId: finalRoadmapId, isPublished: finalPublished };
+  }
+
+  /**
    * Builds and optionally publishes a roadmap (Primary or Backup).
    */
   static async saveAndPublishRoadmap(
     consultantUserId: string,
     studentId: string,
-    data: {
-      planType: 'primary' | 'backup';
-      publish: boolean;
-      milestones: {
-        id?: string;
-        type: 'exam' | 'apply' | 'prep' | 'documents' | 'decide';
-        title: string;
-        description?: string;
-        deadline: string;
-        status?: 'pending' | 'in_progress' | 'completed';
-      }[];
-    }
+    data: SaveRoadmapPayload
   ) {
     const { consultant } = await assertConsultantAccessToStudent(
       consultantUserId,
@@ -502,77 +642,187 @@ export class ConsultantService {
     );
 
     const now = new Date().toISOString();
+    const { roadmapId } = await ConsultantService.upsertRoadmapWithMilestones({
+      studentId,
+      consultantId: consultant.id,
+      data,
+      now,
+    });
 
-    // 1. Find or create roadmap record
-    const [existingRoadmap] = await db
+    const planType = data.planType ?? 'primary';
+    if (data.publish) {
+      await NotificationService.send(studentId, {
+        type: 'roadmap_published',
+        title: 'Your 10-Year Career Plan Roadmap Is Published! 🎯',
+        body: `Your mentor has prepared and published your ${planType} 10-year career plan with ${data.milestones.length} milestones.`,
+        payloadJson: { roadmapId, planType },
+      });
+    }
+
+    return { success: true, roadmapId, isPublished: Boolean(data.publish) };
+  }
+
+  /**
+   * Saves consultant's additional discovery details and generates Primary & Backup 10-Year Career Plan drafts
+   * combining Profile Intake, Student Report, and Consultant Insights.
+   */
+  static async saveDiscoveryAndGenerateTenYearPlan(
+    consultantUserId: string,
+    studentId: string,
+    input: ConsultantPlanInputData,
+    publish = false
+  ) {
+    const { consultant, profile } = await assertConsultantAccessToStudent(
+      consultantUserId,
+      studentId,
+      'generate_ten_year_career_plan'
+    );
+
+    const [studentUser] = await db
       .select()
-      .from(roadmaps)
+      .from(users)
+      .where(eq(users.id, studentId))
+      .limit(1);
+
+    if (!studentUser) {
+      throw new Error('Student not found');
+    }
+
+    const report = await getFullReportForAdmin(studentId);
+    const now = new Date().toISOString();
+
+    const [existingInput] = await db
+      .select({ id: consultantPlanInputs.id })
+      .from(consultantPlanInputs)
       .where(
         and(
-          eq(roadmaps.studentId, studentId),
-          eq(roadmaps.consultantId, consultant.id),
-          eq(roadmaps.planType, data.planType)
+          eq(consultantPlanInputs.studentId, studentId),
+          eq(consultantPlanInputs.consultantId, consultant.id)
         )
       )
       .limit(1);
 
-    let roadmap = existingRoadmap;
+    const inputValues = {
+      targetCareer: input.targetCareer,
+      backupCareer: input.backupCareer?.trim() || null,
+      studyGeography: input.studyGeography,
+      postDegreeTrack: input.postDegreeTrack,
+      targetExamsJson: JSON.stringify(input.targetExams),
+      skillGapsJson: JSON.stringify(input.skillGaps),
+      familyConstraints: input.familyConstraints?.trim() || null,
+      consultantSummary: input.consultantSummary?.trim() || null,
+      updatedAt: now,
+    };
 
-    if (!roadmap) {
-      const newRoadmapId = crypto.randomUUID();
-      await db.insert(roadmaps)
-        .values({
-          id: newRoadmapId,
-          studentId,
-          consultantId: consultant.id,
-          planType: data.planType,
-          isPublished: data.publish ? 1 : 0,
-          publishedAt: data.publish ? now : null,
-          createdAt: now,
-          updatedAt: now,
-        });
-      const [createdRoadmap] = await db.select().from(roadmaps).where(eq(roadmaps.id, newRoadmapId)).limit(1);
-      roadmap = createdRoadmap!;
+    const planInputId = existingInput?.id || crypto.randomUUID();
+    if (existingInput) {
+      await db
+        .update(consultantPlanInputs)
+        .set(inputValues)
+        .where(eq(consultantPlanInputs.id, existingInput.id));
     } else {
-      await db.update(roadmaps)
-        .set({
-          isPublished: data.publish ? 1 : roadmap.isPublished,
-          publishedAt: data.publish ? now : roadmap.publishedAt,
-          updatedAt: now,
-        })
-        .where(eq(roadmaps.id, roadmap.id));
-    }
-
-    // 2. Overwrite milestones with new ordered items
-    await db.delete(roadmapMilestones).where(eq(roadmapMilestones.roadmapId, roadmap.id));
-
-    for (let i = 0; i < data.milestones.length; i++) {
-      const m = data.milestones[i];
-      await db.insert(roadmapMilestones)
-        .values({
-          id: m.id || crypto.randomUUID(),
-          roadmapId: roadmap.id,
-          orderIndex: i + 1,
-          type: m.type,
-          title: m.title,
-          description: m.description || null,
-          deadline: m.deadline,
-          status: m.status || 'pending',
-          createdAt: now,
-          updatedAt: now,
-        });
-    }
-
-    // 3. Trigger Notification on Publish
-    if (data.publish) {
-      await NotificationService.send(studentId, {
-        type: 'roadmap_published',
-        title: 'Your Strategy Roadmap Is Published! 🎯',
-        body: `Your mentor has prepared and published your ${data.planType} career roadmap with ${data.milestones.length} milestones.`,
-        payloadJson: { roadmapId: roadmap.id, planType: data.planType },
+      await db.insert(consultantPlanInputs).values({
+        id: planInputId,
+        studentId,
+        consultantId: consultant.id,
+        createdAt: now,
+        ...inputValues,
       });
     }
 
-    return { success: true, roadmapId: roadmap.id, isPublished: data.publish };
+    const drafts = generateTenYearCareerPlanDrafts({
+      student: {
+        name: studentUser.name,
+        educationLevel: studentUser.educationLevel,
+        currentClass: studentUser.currentClass,
+        level: studentUser.level,
+      },
+      profile: {
+        board: profile.board,
+        stream: profile.stream,
+        marksPercent: profile.marksPercent,
+        pgDegree: profile.pgDegree,
+        pgSpecialisation: profile.pgSpecialisation,
+        preferredCities: parseJsonStringList(profile.preferredCitiesJson),
+        relocate: Boolean(profile.relocate),
+        budgetBand: profile.budgetBand,
+        budgetAmount: profile.budgetAmount,
+        loanOpenness: Boolean(profile.loanOpenness),
+        interests: parseJsonStringList(profile.interestsJson),
+      },
+      report,
+      consultantInput: input,
+    });
+
+    const primarySave = await ConsultantService.upsertRoadmapWithMilestones({
+      studentId,
+      consultantId: consultant.id,
+      data: {
+        planType: 'primary',
+        publish,
+        horizonYears: 10,
+        title: drafts.primary.title,
+        visionSummary: drafts.primary.visionSummary,
+        milestones: drafts.primary.milestones,
+      },
+      intakeSnapshotJson: JSON.stringify(drafts.primary.intakeSnapshot),
+      now,
+    });
+
+    const backupSave = await ConsultantService.upsertRoadmapWithMilestones({
+      studentId,
+      consultantId: consultant.id,
+      data: {
+        planType: 'backup',
+        publish,
+        horizonYears: 10,
+        title: drafts.backup.title,
+        visionSummary: drafts.backup.visionSummary,
+        milestones: drafts.backup.milestones,
+      },
+      intakeSnapshotJson: JSON.stringify(drafts.backup.intakeSnapshot),
+      now,
+    });
+
+    if (publish) {
+      await NotificationService.send(studentId, {
+        type: 'roadmap_published',
+        title: 'Your 10-Year Career Plan Roadmap Is Published! 🎯',
+        body: `Your mentor has published your Primary & Backup 10-year career plans for ${input.targetCareer}.`,
+        payloadJson: { roadmapId: primarySave.roadmapId, planType: 'primary' },
+      });
+    }
+
+    return {
+      success: true,
+      consultantPlanInput: {
+        id: planInputId,
+        targetCareer: input.targetCareer,
+        backupCareer: input.backupCareer?.trim() || null,
+        studyGeography: input.studyGeography,
+        postDegreeTrack: input.postDegreeTrack,
+        targetExams: input.targetExams,
+        skillGaps: input.skillGaps,
+        familyConstraints: input.familyConstraints?.trim() || null,
+        consultantSummary: input.consultantSummary?.trim() || null,
+        updatedAt: now,
+      },
+      primary: {
+        roadmapId: primarySave.roadmapId,
+        horizonYears: 10,
+        title: drafts.primary.title,
+        visionSummary: drafts.primary.visionSummary,
+        isPublished: primarySave.isPublished,
+        milestones: drafts.primary.milestones,
+      },
+      backup: {
+        roadmapId: backupSave.roadmapId,
+        horizonYears: 10,
+        title: drafts.backup.title,
+        visionSummary: drafts.backup.visionSummary,
+        isPublished: backupSave.isPublished,
+        milestones: drafts.backup.milestones,
+      },
+    };
   }
 }

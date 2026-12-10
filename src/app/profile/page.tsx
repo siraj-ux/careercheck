@@ -17,17 +17,23 @@ import {
   User,
   Users,
   AlertCircle,
+  FileText,
+  ExternalLink,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import {
   EducationLevel,
+  MarklistMeta,
   RegisteringAs,
   SCHOOL_STANDARDS,
+  TermMarkEntry,
+  TermMarksType,
   UG_COURSES,
   UG_YEARS,
   UgCourse,
   formatEducationSummary,
+  formatTermMarksSummary,
   signupDataSchema,
 } from '@/lib/auth/signupSchema';
 
@@ -49,6 +55,11 @@ interface StudentProfileData {
   board?: string | null;
   stream?: string | null;
   marksPercent?: number | null;
+  academicCompleted?: boolean | null;
+  termMarksType?: TermMarksType | null;
+  termMarks?: TermMarkEntry[];
+  marklists?: MarklistMeta[];
+  marklist?: MarklistMeta | null;
   pgDegree?: string | null;
   pgSpecialisation?: string | null;
   pgCgpaOrPercent?: string | null;
@@ -257,6 +268,7 @@ export default function StudentProfilePage() {
     educationLevel: user.educationLevel,
     currentClass: user.currentClass,
     course: profile?.pgDegree ?? null,
+    level: user.level,
   });
 
   return (
@@ -636,12 +648,19 @@ export default function StudentProfilePage() {
               <div className="font-semibold text-zinc-900 mt-0.5">{user.level || 'Not set'}</div>
             </div>
             <div className="rounded-2xl bg-zinc-50 border border-zinc-100 p-3.5">
-              <div className="text-zinc-500">Board & Stream / Degree</div>
+              <div className="text-zinc-500">Board &amp; Stream / Degree</div>
               <div className="font-semibold text-zinc-900 mt-0.5">
                 {profile?.board
                   ? `${profile.board}${profile.stream ? ` · ${profile.stream}` : ''}`
                   : profile?.pgDegree || 'Not set'}
               </div>
+              {profile?.termMarks && profile.termMarks.length > 0 ? (
+                <div className="text-[11px] text-zinc-600 mt-1">
+                  {formatTermMarksSummary(profile.termMarks)}
+                </div>
+              ) : profile?.marksPercent != null ? (
+                <div className="text-[11px] text-zinc-600 mt-1">Marks: {profile.marksPercent}%</div>
+              ) : null}
             </div>
             <div className="rounded-2xl bg-zinc-50 border border-zinc-100 p-3.5">
               <div className="text-zinc-500">Top Interests</div>
@@ -652,7 +671,7 @@ export default function StudentProfilePage() {
               </div>
             </div>
             <div className="rounded-2xl bg-zinc-50 border border-zinc-100 p-3.5">
-              <div className="text-zinc-500">Preferred Cities & Budget</div>
+              <div className="text-zinc-500">Preferred Cities &amp; Budget</div>
               <div className="font-semibold text-zinc-900 mt-0.5">
                 {profile?.preferredCities && profile.preferredCities.length > 0
                   ? `${profile.preferredCities.join(', ')}${profile.budgetBand ? ` · ${profile.budgetBand}` : ''}`
@@ -660,6 +679,48 @@ export default function StudentProfilePage() {
               </div>
             </div>
           </div>
+
+          {((profile?.marklists && profile.marklists.length > 0) || profile?.marklist) && (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-zinc-700">Uploaded Marklists</div>
+              {(profile.marklists && profile.marklists.length > 0
+                ? profile.marklists
+                : profile.marklist
+                  ? [profile.marklist]
+                  : []
+              ).map((m) => (
+                <div
+                  key={m.id || m.fileName}
+                  className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/50 px-4 py-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="h-4 w-4 text-emerald-700 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-zinc-900 truncate">
+                        {m.marklistName || m.fileName}
+                      </div>
+                      {m.marklistName && m.fileName && (
+                        <div className="text-[11px] text-zinc-500 truncate">{m.fileName}</div>
+                      )}
+                    </div>
+                  </div>
+                  <a
+                    href={
+                      m.id
+                        ? `/api/profile/marklist?marklistId=${encodeURIComponent(m.id)}`
+                        : '/api/profile/marklist'
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline shrink-0"
+                  >
+                    <span>View</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="pt-2 flex items-center gap-2 text-[11px] text-zinc-500">
             <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />

@@ -21,6 +21,11 @@ import { matchCareers, MatchedCareerResult } from './careerMatching';
 import { matchColleges, CollegeMatchingResult } from './collegeMatching';
 import { matchCourses, CourseMatchingResult } from './courseMatching';
 import { SpectrumKey, RiasecLetter, AptitudeSubType } from '@/config/scoring';
+import {
+  computeTermMarksAverage,
+  parseTermMarksJson,
+  resolveAssessmentLevel,
+} from '@/lib/auth/signupSchema';
 
 /**
  * Calculates and persists full assessment results into the database
@@ -247,10 +252,15 @@ async function buildFullReportPayload(
     studentInterests = [];
   }
 
+  const effectiveLevel = resolveAssessmentLevel(user);
+  const termEntries = parseTermMarksJson(profile?.termMarksJson);
+  const effectiveMarks =
+    profile?.marksPercent ?? computeTermMarksAverage(termEntries) ?? 80;
+
   // Calculate ONLY matching courses that fit the student according to report metrics
   const courseMatches = matchCourses(allCourses, {
-    level: user.level ?? 'UG',
-    stream: profile?.stream ?? 'Science PCM',
+    level: effectiveLevel,
+    stream: profile?.stream ?? 'Undecided',
     riasecScores: radarScores,
     aptitudeScores: {
       logical: aptitudeScores.logical,
@@ -279,12 +289,12 @@ async function buildFullReportPayload(
   }
 
   const collegeMatches = matchColleges(allColleges, {
-    marksPercent: profile?.marksPercent ?? 80,
+    marksPercent: effectiveMarks,
     budgetAmount: profile?.budgetAmount ?? 500000,
     loanOpenness: profile?.loanOpenness === 1,
     preferredCities,
     relocate: profile?.relocate === 1,
-    level: user.level ?? 'UG',
+    level: effectiveLevel,
     targetCourseNames: matchedCourseNames,
   });
 

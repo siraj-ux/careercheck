@@ -2,21 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/server/auth/session';
 import { ConsultantService } from '@/server/consultants/service';
-
-const saveRoadmapSchema = z.object({
-  planType: z.enum(['primary', 'backup']).default('primary'),
-  publish: z.boolean().default(false),
-  milestones: z.array(
-    z.object({
-      id: z.string().optional(),
-      type: z.enum(['exam', 'apply', 'prep', 'documents', 'decide']),
-      title: z.string().min(1, 'Milestone title is required'),
-      description: z.string().optional(),
-      deadline: z.string().min(1, 'Target deadline is required'),
-      status: z.enum(['pending', 'in_progress', 'completed']).default('pending'),
-    })
-  ),
-});
+import { saveRoadmapSchema } from '@/lib/roadmaps/careerPlanSchema';
 
 export async function POST(
   request: Request,
@@ -40,7 +26,10 @@ export async function POST(
     return NextResponse.json(result);
   } catch (err: unknown) {
     const status =
-      typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status: unknown }).status === 'number'
+      typeof err === 'object' &&
+      err !== null &&
+      'status' in err &&
+      typeof (err as { status: unknown }).status === 'number'
         ? (err as { status: number }).status
         : err instanceof z.ZodError
           ? 400

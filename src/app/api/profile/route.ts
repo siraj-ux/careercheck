@@ -4,11 +4,17 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import { users, studentProfiles } from '@/server/db/schema/users';
 import { getCurrentUser } from '@/server/auth/session';
+import { getStudentMarklistsMeta } from '@/server/profile/marklists';
 import {
   EDUCATION_LEVELS,
+  TERM_MARKS_TYPES,
   UG_COURSES,
+  computeTermMarksAverage,
   normalizeOptionalDob,
   normalizeOptionalPlace,
+  parseTermMarksJson,
+  resolveAssessmentLevel,
+  termMarksSchema,
 } from '@/lib/auth/signupSchema';
 
 const profileUpdateSchema = z
@@ -31,9 +37,15 @@ const profileUpdateSchema = z
     educationLevel: z.enum(EDUCATION_LEVELS).optional(),
     currentClass: z.coerce.number().int().min(1).max(12).nullable().optional(),
     course: z.enum(UG_COURSES).nullable().optional(),
-    board: z.enum(['CBSE', 'ICSE', 'State', 'Other']).optional(),
-    stream: z.enum(['Science PCM', 'Science PCB', 'Commerce', 'Arts/Humanities', 'Other']).optional(),
-    marksPercent: z.number().min(0).max(100).optional(),
+    board: z.enum(['CBSE', 'ICSE', 'State', 'Other']).nullable().optional(),
+    stream: z
+      .enum(['Science PCM', 'Science PCB', 'Commerce', 'Arts/Humanities', 'Other', 'Undecided'])
+      .nullable()
+      .optional(),
+    marksPercent: z.number().min(0).max(100).nullable().optional(),
+    academicCompleted: z.boolean().nullable().optional(),
+    termMarksType: z.enum(TERM_MARKS_TYPES).nullable().optional(),
+    termMarks: termMarksSchema.nullable().optional(),
     pgDegree: z.string().optional(),
     pgSpecialisation: z.string().optional(),
     pgGradYear: z.number().optional(),
@@ -91,18 +103,37 @@ export async function GET() {
       .where(eq(studentProfiles.userId, user.id))
       .limit(1);
 
+    const marklists = await getStudentMarklistsMeta(user.id);
+
     return NextResponse.json({
       success: true,
       user,
       profile: profile
         ? {
             ...profile,
+            academicCompleted:
+              profile.academicCompleted === null || profile.academicCompleted === undefined
+                ? null
+                : Boolean(profile.academicCompleted),
+            termMarksType: profile.termMarksType ?? null,
+            termMarks: parseTermMarksJson(profile.termMarksJson),
+            marklists,
+            marklist: marklists[marklists.length - 1] ?? null,
             interests: profile.interestsJson ? JSON.parse(profile.interestsJson) : [],
             preferredCities: profile.preferredCitiesJson ? JSON.parse(profile.preferredCitiesJson) : [],
             relocate: Boolean(profile.relocate),
             loanOpenness: Boolean(profile.loanOpenness),
           }
-        : null,
+        : marklists.length > 0
+          ? {
+              marklists,
+              marklist: marklists[marklists.length - 1],
+              interests: [],
+              preferredCities: [],
+              relocate: false,
+              loanOpenness: false,
+            }
+          : null,
     });
   } catch (error) {
     console.error('Profile fetch error:', error);
@@ -137,11 +168,16 @@ export async function POST(req: Request) {
       data.currentClass !== undefined;
 
     if (hasUserUpdates) {
+      const nextLevel =
+        data.educationLevel !== undefined
+          ? resolveAssessmentLevel({ educationLevel: data.educationLevel, level: data.level ?? user.level })
+          : data.level;
+
       await db
         .update(users)
         .set({
           ...(data.name !== undefined ? { name: data.name.trim() } : {}),
-          ...(data.level !== undefined ? { level: data.level } : {}),
+          ...(nextLevel !== undefined ? { level: nextLevel } : {}),
           ...(data.dob !== undefined ? { dob: normalizeOptionalDob(data.dob) } : {}),
           ...(data.place !== undefined ? { place: normalizeOptionalPlace(data.place) } : {}),
           ...(data.registeringAs !== undefined ? { registeringAs: data.registeringAs } : {}),
@@ -160,6 +196,33 @@ export async function POST(req: Request) {
     if (data.board !== undefined) profileUpdates.board = data.board;
     if (data.stream !== undefined) profileUpdates.stream = data.stream;
     if (data.marksPercent !== undefined) profileUpdates.marksPercent = data.marksPercent;
+    if (data.academicCompleted !== undefined) {
+      profileUpdates.academicCompleted =
+        data.academicCompleted === null ? null : data.academicCompleted ? 1 : 0;
+    }
+    if (data.termMarksType !== undefined) profileUpdates.termMarksType = data.termMarksType;
+    if (data.termMarks !== undefined) {
+      profileUpdates.termMarksJson = data.termMarks ? JSON.stringify(data.termMarks) : null;
+      const avgPercent = computeTermMarksAverage(data.termMarks);
+      if (avgPercent !== null) {
+        if (data.marksPercent === undefined) {
+          profileUpdates.marksPercent = avgPercent;
+        }
+        const effectiveTrack =
+          data.educationLevel !== undefined
+            ? resolveAssessmentLevel({ educationLevel: data.educationLevel, level: data.level ?? user.level })
+            : resolveAssessmentLevel({ educationLevel: user.educationLevel, level: data.level ?? user.level });
+        if (
+          effectiveTrack === 'PG' &&
+          data.pgCgpaOrPercent === undefined &&
+          data.termMarks &&
+          data.termMarks.length > 0
+        ) {
+          const unitLabel = data.termMarksType === 'year' ? 'year(s)' : 'sem(s)';
+          profileUpdates.pgCgpaOrPercent = `${avgPercent}% avg (${data.termMarks.length} ${unitLabel})`;
+        }
+      }
+    }
     if (data.course !== undefined) {
       profileUpdates.pgDegree = data.course;
     } else if (data.educationLevel === 'School') {
