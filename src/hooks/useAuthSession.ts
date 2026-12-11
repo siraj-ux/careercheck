@@ -6,7 +6,7 @@ export interface ClientSessionUser {
   id: string;
   name: string | null;
   phone: string;
-  role: 'visitor' | 'student' | 'consultant' | 'admin';
+  role: 'visitor' | 'student' | 'consultant' | 'setter' | 'admin';
   plan: 'free' | 'paid';
   dob: string | null;
   educationLevel?: string | null;

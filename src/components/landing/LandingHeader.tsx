@@ -124,6 +124,13 @@ export function LandingHeader() {
                 >
                   Consultant Portal
                 </Link>
+              ) : user.role === 'setter' ? (
+                <Link
+                  href="/setter"
+                  className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 px-2.5 py-1.5 transition-colors"
+                >
+                  Setter Dashboard
+                </Link>
               ) : (
                 <Link
                   href="/dashboard"
@@ -251,6 +258,14 @@ export function LandingHeader() {
                       className="w-full text-center py-2.5 rounded-full bg-indigo-600 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
                     >
                       Consultant Portal
+                    </Link>
+                  ) : user.role === 'setter' ? (
+                    <Link
+                      href="/setter"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full text-center py-2.5 rounded-full bg-indigo-600 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
+                    >
+                      Setter Dashboard
                     </Link>
                   ) : (
                     <Link

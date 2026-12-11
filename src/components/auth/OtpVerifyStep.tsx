@@ -140,6 +140,8 @@ export function OtpVerifyStep({
         targetUrl = '/admin';
       } else if (data.user?.role === 'consultant') {
         targetUrl = '/consultant';
+      } else if (data.user?.role === 'setter') {
+        targetUrl = '/setter';
       } else if (data.requiresConsent) {
         targetUrl = `/auth/consent?redirect=${encodeURIComponent(redirectParam)}`;
       } else if (explicitRedirect) {

@@ -46,6 +46,8 @@ function ConsentContent() {
           router.replace('/admin');
         } else if (data.user.role === 'consultant') {
           router.replace('/consultant');
+        } else if (data.user.role === 'setter') {
+          router.replace('/setter');
         } else if (!needsStudentIdentityPrompt(data.user)) {
           // User already completed signup / Name, DOB & Consent
           router.replace(redirectParam);

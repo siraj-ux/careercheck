@@ -24,6 +24,7 @@ import { BrandLogo } from '@/components/common/BrandLogo';
 import { AdminStudentsTab } from '@/components/admin/AdminStudentsTab';
 import { AdminConsultantsTab } from '@/components/admin/AdminConsultantsTab';
 import { AdminAssignmentQueue } from '@/components/admin/AdminAssignmentQueue';
+import { AdminSettersTab } from '@/components/admin/AdminSettersTab';
 
 interface FunnelData {
   signups: number;
@@ -101,7 +102,7 @@ export default function AdminConsolePage() {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'students' | 'questions' | 'colleges' | 'courses' | 'consultants' | 'audit'
+    'overview' | 'students' | 'questions' | 'colleges' | 'courses' | 'consultants' | 'setters' | 'audit'
   >('overview');
   const [studentsTotalCount, setStudentsTotalCount] = useState<number | null>(null);
   const [consultantsTotalCount, setConsultantsTotalCount] = useState<number | null>(null);
@@ -588,6 +589,7 @@ export default function AdminConsolePage() {
                 label: `Consultants (${consultantsTotalCount ?? consultantsList.length})`,
                 icon: UserCheck,
               },
+              { id: 'setters' as const, label: 'Setters', icon: Users },
               { id: 'audit' as const, label: 'Audit Trail', icon: ShieldAlert },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -1425,6 +1427,11 @@ export default function AdminConsolePage() {
             onCountChange={setConsultantsTotalCount}
           />
         )}
+
+        {/* ========================================================
+            TAB 5B: SETTERS DIRECTORY
+           ======================================================== */}
+        {activeTab === 'setters' && <AdminSettersTab />}
 
         {/* ========================================================
             TAB 6: AUDIT TRAIL

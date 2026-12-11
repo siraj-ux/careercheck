@@ -137,6 +137,10 @@ export default function StudentProfilePage() {
           router.replace('/consultant');
           return;
         }
+        if (data.user.role === 'setter') {
+          router.replace('/setter');
+          return;
+        }
         setUser(data.user);
         setProfile(data.profile || null);
         populateForm(data.user, data.profile || null);

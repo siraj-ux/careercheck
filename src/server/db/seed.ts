@@ -741,6 +741,21 @@ export async function seedDatabase() {
     });
   }
 
+  // B2. Setter Account
+  const [existingSetter] = await db.select({ id: users.id }).from(users).where(eq(users.phone, '+919666666661')).limit(1);
+  if (!existingSetter) {
+    await db.insert(users).values({
+      id: 'usr-setter-demo',
+      phone: '+919666666661',
+      role: 'setter',
+      name: 'Karthik Setter',
+      level: null,
+      plan: 'paid',
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
   // C. Paid Student (Diya Patel) assigned to Priya
   const [existingDiya] = await db.select({ id: users.id }).from(users).where(eq(users.phone, '+919777777771')).limit(1);
   if (!existingDiya) {

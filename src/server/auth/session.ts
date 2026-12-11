@@ -29,7 +29,7 @@ function hashToken(token: string): string {
 export interface SessionUser {
   id: string;
   phone: string;
-  role: 'visitor' | 'student' | 'consultant' | 'admin';
+  role: 'visitor' | 'student' | 'consultant' | 'setter' | 'admin';
   name: string | null;
   level: 'UG' | 'PG' | null;
   plan: 'free' | 'paid';
@@ -108,7 +108,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     return {
       id: session.user.id,
       phone: session.user.phone,
-      role: session.user.role as 'visitor' | 'student' | 'consultant' | 'admin',
+      role: session.user.role as 'visitor' | 'student' | 'consultant' | 'setter' | 'admin',
       name: session.user.name,
       level: session.user.level as 'UG' | 'PG' | null,
       plan: session.user.plan as 'free' | 'paid',
@@ -385,6 +385,8 @@ export async function verifyOtpAndLogin(
     redirectUrl = '/admin';
   } else if (existingUser.role === 'consultant') {
     redirectUrl = '/consultant';
+  } else if (existingUser.role === 'setter') {
+    redirectUrl = '/setter';
   } else if (requiresConsent) {
     redirectUrl = '/auth/consent';
   } else if (isNewUser || signupData) {

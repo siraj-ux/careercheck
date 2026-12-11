@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { eq, and, desc, asc } from 'drizzle-orm';
+import { eq, and, desc, asc, inArray } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import { getCurrentUser } from '@/server/auth/session';
 import { users, studentProfiles } from '@/server/db/schema/users';
 import { roadmaps, roadmapMilestones, consultantPlanInputs } from '@/server/db/schema/roadmaps';
 import { sessions, consultants } from '@/server/db/schema/consultants';
+import { assessmentSchedules } from '@/server/db/schema/setters';
 import { messages } from '@/server/db/schema/messages';
 import { savedColleges, colleges } from '@/server/db/schema/colleges';
 import { results, testSessions } from '@/server/db/schema/tests';
@@ -19,12 +20,15 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Role-based redirect: Never return student dashboard payload to admin or consultant
+    // Role-based redirect: Never return student dashboard payload to admin, consultant, or setter
     if (user.role === 'admin') {
       return NextResponse.json({ success: true, redirect: '/admin' });
     }
     if (user.role === 'consultant') {
       return NextResponse.json({ success: true, redirect: '/consultant' });
+    }
+    if (user.role === 'setter') {
+      return NextResponse.json({ success: true, redirect: '/setter' });
     }
 
     const now = new Date();
@@ -263,6 +267,27 @@ export async function GET() {
         ? { id: userResult.id, riasecCode: userResult.riasecCode, completedAt: userResult.createdAt }
         : null,
       nextStepHero,
+      upcomingAssessment:
+        (
+          await db
+            .select({
+              id: assessmentSchedules.id,
+              scheduledAt: assessmentSchedules.scheduledAt,
+              mode: assessmentSchedules.mode,
+              status: assessmentSchedules.status,
+              meetingOrSupportLink: assessmentSchedules.meetingOrSupportLink,
+              notes: assessmentSchedules.notes,
+            })
+            .from(assessmentSchedules)
+            .where(
+              and(
+                eq(assessmentSchedules.studentId, user.id),
+                inArray(assessmentSchedules.status, ['scheduled', 'in_progress'])
+              )
+            )
+            .orderBy(asc(assessmentSchedules.scheduledAt))
+            .limit(1)
+        )[0] ?? null,
       session: sessionState,
       assignedConsultant,
       roadmap: {

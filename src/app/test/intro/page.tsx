@@ -43,6 +43,10 @@ function TestIntroContent() {
           router.replace('/consultant');
           return;
         }
+        if (data.user.role === 'setter') {
+          router.replace('/setter');
+          return;
+        }
         if (needsStudentIdentityPrompt(data.user)) {
           router.replace('/auth/consent?redirect=/test/intro');
           return;

@@ -53,6 +53,8 @@ function AuthContent() {
             router.replace('/admin');
           } else if (data.user.role === 'consultant') {
             router.replace('/consultant');
+          } else if (data.user.role === 'setter') {
+            router.replace('/setter');
           } else if (needsStudentIdentityPrompt(data.user)) {
             router.replace(`/auth/consent?redirect=${encodeURIComponent(redirectParam)}`);
           } else {

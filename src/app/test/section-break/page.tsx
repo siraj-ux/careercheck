@@ -54,6 +54,10 @@ function SectionBreakContent() {
           router.replace('/consultant');
           return;
         }
+        if (data.user.role === 'setter') {
+          router.replace('/setter');
+          return;
+        }
         if (needsStudentIdentityPrompt(data.user)) {
           router.replace(`/auth/consent?redirect=${encodeURIComponent(`/test/section-break?sessionId=${sessionId}&section=${finishedSection}`)}`);
           return;

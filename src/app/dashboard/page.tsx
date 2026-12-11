@@ -75,6 +75,14 @@ interface DashboardState {
     features: string[];
   } | null;
   hasCompletedTest: boolean;
+  upcomingAssessment?: {
+    id: string;
+    scheduledAt: string;
+    mode: string;
+    status: string;
+    meetingOrSupportLink?: string | null;
+    notes?: string | null;
+  } | null;
   testResultSummary: {
     id: string;
     riasecCode: string;
@@ -178,6 +186,10 @@ export default function StudentDashboardPage() {
           }
           if (sData.user.role === 'consultant') {
             router.replace('/consultant');
+            return;
+          }
+          if (sData.user.role === 'setter') {
+            router.replace('/setter');
             return;
           }
         }
@@ -336,6 +348,56 @@ export default function StudentDashboardPage() {
             </div>
           )}
         </div>
+
+        {/* Scheduled Assessment Banner (from Setter) */}
+        {!data.hasCompletedTest && data.upcomingAssessment && (
+          <div className="rounded-3xl border border-indigo-200 bg-indigo-50/70 p-5 sm:p-6 shadow-xs mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-0.5 text-[11px] font-bold text-white">
+                <Calendar className="h-3 w-3" />
+                <span>Assessment Scheduled</span>
+              </div>
+              <h3 className="text-base font-bold text-zinc-950">
+                {new Date(data.upcomingAssessment.scheduledAt).toLocaleString('en-IN', {
+                  timeZone: 'Asia/Kolkata',
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}{' '}
+                IST
+              </h3>
+              <p className="text-xs text-zinc-600">
+                Mode:{' '}
+                <span className="font-semibold text-zinc-800">
+                  {data.upcomingAssessment.mode === 'guided'
+                    ? 'Guided Live Assessment'
+                    : data.upcomingAssessment.mode === 'assisted_call'
+                      ? 'Phone Assisted'
+                      : 'Self-Paced Window'}
+                </span>
+                {data.upcomingAssessment.notes ? ` · ${data.upcomingAssessment.notes}` : ''}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {data.upcomingAssessment.meetingOrSupportLink && (
+                <a
+                  href={data.upcomingAssessment.meetingOrSupportLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-300 bg-white px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  <span>Join Support Link</span>
+                </a>
+              )}
+              <Link
+                href="/test/intro"
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                <span>Start Assessment</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Next Step Hero */}
         {data.nextStepHero ? (

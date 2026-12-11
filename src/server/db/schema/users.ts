@@ -5,7 +5,7 @@ export const users = pgTable(
   {
     id: text('id').primaryKey(),
     phone: text('phone').notNull().unique(),
-    role: text('role', { enum: ['visitor', 'student', 'consultant', 'admin'] }).notNull(),
+    role: text('role', { enum: ['visitor', 'student', 'consultant', 'setter', 'admin'] }).notNull(),
     name: text('name'),
     level: text('level', { enum: ['UG', 'PG'] }),
     plan: text('plan', { enum: ['free', 'paid'] }).notNull().default('free'),

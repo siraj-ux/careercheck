@@ -217,6 +217,10 @@ function TestEngineContent({ sessionId }: { sessionId: string }) {
           router.replace('/consultant');
           return;
         }
+        if (data.user.role === 'setter') {
+          router.replace('/setter');
+          return;
+        }
         if (needsStudentIdentityPrompt(data.user)) {
           router.replace(`/auth/consent?redirect=${encodeURIComponent(`/test/${sessionId}`)}`);
           return;
