@@ -13,6 +13,7 @@ import {
   leadTracking,
 } from '@/server/db/schema/setters';
 import { computeStudentAcademicPriority } from '@/lib/setter/setterSchema';
+import { buildStudentVCard, buildWhatsAppUrl } from '@/lib/setter/contactUtils';
 
 const mockUserRef: {
   current: {
@@ -474,5 +475,22 @@ describe('Setter Dashboard & Lead Operations Suite', () => {
     expect(json.success).toBe(true);
     expect(json.setter?.id).toBeDefined();
     createdExtraSetterId = json.setter.id;
+  });
+
+  it('5. Builds WhatsApp URL and vCard contact containing student name and class', () => {
+    expect(buildWhatsAppUrl('+91 97448-49679')).toBe('https://wa.me/919744849679');
+    expect(buildWhatsAppUrl('9744849679')).toBe('https://wa.me/919744849679');
+
+    const vcard = buildStudentVCard({
+      studentName: 'Siraj',
+      phone: '+919744849679',
+      classLabel: 'School · 12th Standard',
+    });
+
+    expect(vcard.displayName).toBe('Siraj - School · 12th Standard');
+    expect(vcard.filename).toBe('siraj-school-12th-standard.vcf');
+    expect(vcard.content).toContain('FN:Siraj - School · 12th Standard');
+    expect(vcard.content).toContain('TITLE:School · 12th Standard');
+    expect(vcard.content).toContain('TEL;TYPE=CELL:+919744849679');
   });
 });

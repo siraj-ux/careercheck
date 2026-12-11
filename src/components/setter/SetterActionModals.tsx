@@ -11,9 +11,9 @@ import {
   AlertCircle,
   Send,
   Sparkles,
-  Phone,
   MapPin,
 } from 'lucide-react';
+import { PhoneActionMenu } from './PhoneActionMenu';
 import {
   ASSESSMENT_MODES,
   ASSESSMENT_MODE_LABELS,
@@ -235,9 +235,12 @@ export function LeadDetailStageModal({
             </div>
             <h2 className="text-lg font-extrabold text-zinc-950 mt-0.5">{lead.name}</h2>
             <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 mt-1">
-              <span className="inline-flex items-center gap-1">
-                <Phone className="h-3.5 w-3.5" /> {lead.phone}
-              </span>
+              <PhoneActionMenu
+                phone={lead.phone}
+                studentName={lead.name}
+                classLabel={lead.priority.educationSummary}
+                compact
+              />
               {lead.place && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3.5 w-3.5" /> {lead.place}

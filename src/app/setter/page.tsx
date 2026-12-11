@@ -18,10 +18,10 @@ import {
   CheckCircle2,
   Table as TableIcon,
   LayoutGrid,
-  Phone,
   MapPin,
   SlidersHorizontal,
 } from 'lucide-react';
+import { PhoneActionMenu } from '@/components/setter/PhoneActionMenu';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { BrandLogo } from '@/components/common/BrandLogo';
@@ -662,7 +662,12 @@ export default function SetterDashboardPage() {
                                 </span>
                               </div>
                               <div className="text-[11px] text-zinc-600 flex items-center gap-1">
-                                <Phone className="h-3 w-3 text-zinc-400" /> {lead.phone}
+                                <PhoneActionMenu
+                                  phone={lead.phone}
+                                  studentName={lead.name}
+                                  classLabel={lead.priority.educationSummary}
+                                  compact
+                                />
                               </div>
                               <div className="text-[11px] text-zinc-500 flex items-center gap-1">
                                 <MapPin className="h-3 w-3 text-zinc-400" />
@@ -801,9 +806,15 @@ export default function SetterDashboardPage() {
                               {lead.priority.badgeLabel}
                             </span>
                             <h3 className="font-bold text-sm text-zinc-950">{lead.name}</h3>
-                            <p className="text-xs text-zinc-600">
-                              {lead.phone} · {lead.priority.educationSummary}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-600 mt-1">
+                              <PhoneActionMenu
+                                phone={lead.phone}
+                                studentName={lead.name}
+                                classLabel={lead.priority.educationSummary}
+                                compact
+                              />
+                              <span>· {lead.priority.educationSummary}</span>
+                            </div>
                           </div>
                           <span
                             className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${stageMeta.badgeClass}`}
@@ -979,8 +990,14 @@ export default function SetterDashboardPage() {
                         </td>
                         <td className="py-3 px-4">
                           <div className="font-bold text-zinc-950">{sch.studentName}</div>
-                          <div className="text-[11px] text-zinc-500">
-                            {sch.studentPhone} · {sch.priorityBadge}
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 mt-0.5">
+                            <PhoneActionMenu
+                              phone={sch.studentPhone}
+                              studentName={sch.studentName}
+                              classLabel={sch.educationSummary}
+                              compact
+                            />
+                            <span>· {sch.priorityBadge}</span>
                           </div>
                         </td>
                         <td className="py-3 px-4 text-zinc-700">
@@ -1055,9 +1072,15 @@ export default function SetterDashboardPage() {
                       </div>
                       <div>
                         <h3 className="text-sm font-bold text-zinc-950">{sch.studentName}</h3>
-                        <p className="text-xs text-zinc-500">
-                          {sch.studentPhone} · {sch.educationSummary}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 mt-1">
+                          <PhoneActionMenu
+                            phone={sch.studentPhone}
+                            studentName={sch.studentName}
+                            classLabel={sch.educationSummary}
+                            compact
+                          />
+                          <span>· {sch.educationSummary}</span>
+                        </div>
                       </div>
                       <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3 text-xs space-y-1">
                         <div className="flex items-center gap-1.5 font-bold text-indigo-900">
