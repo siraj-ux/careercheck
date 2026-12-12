@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { eq, count } from 'drizzle-orm';
 import { db } from '../src/server/db/client';
 import { users, studentProfiles, consentRecords } from '../src/server/db/schema/users';
+import { otpCodes } from '../src/server/db/schema/system';
 import {
   sendOtp,
   verifyOtpAndLogin,
@@ -204,25 +205,39 @@ describe('Authentication & Minor Consent Suite', () => {
   });
 
   describe('5. Rate Limiting Protection', () => {
-    it('limits OTP send requests to max 3 per 10-minute window', async () => {
+    it('enforces progressive OTP cooldown timers (30s, 1m, 5m, 10m)', async () => {
       const rateLimitPhone = `+91985${crypto.randomInt(1000000, 9999999)}`;
 
-      // 1st request
+      // 1st request -> 30s cooldown
       const req1 = await sendOtp(rateLimitPhone);
       expect(req1.success).toBe(true);
+      expect(req1.cooldownSeconds).toBe(30);
 
-      // 2nd request
+      // Immediate 2nd request must be blocked with ~30s timer
+      const blockedAfter1 = await sendOtp(rateLimitPhone);
+      expect(blockedAfter1.success).toBe(false);
+      expect(blockedAfter1.rateLimited).toBe(true);
+      expect(blockedAfter1.retryAfterSeconds).toBeGreaterThan(0);
+      expect(blockedAfter1.retryAfterSeconds).toBeLessThanOrEqual(30);
+
+      // Simulate 31 seconds elapsed since 1st OTP -> 2nd request succeeds with 1m (60s) cooldown
+      await db
+        .update(otpCodes)
+        .set({ createdAt: new Date(Date.now() - 31 * 1000).toISOString() })
+        .where(eq(otpCodes.phone, rateLimitPhone));
+
       const req2 = await sendOtp(rateLimitPhone);
       expect(req2.success).toBe(true);
+      expect(req2.cooldownSeconds).toBe(60);
 
-      // 3rd request
-      const req3 = await sendOtp(rateLimitPhone);
-      expect(req3.success).toBe(true);
+      // Immediate 3rd request blocked for ~60s
+      const blockedAfter2 = await sendOtp(rateLimitPhone);
+      expect(blockedAfter2.success).toBe(false);
+      expect(blockedAfter2.retryAfterSeconds).toBeGreaterThan(30);
+      expect(blockedAfter2.retryAfterSeconds).toBeLessThanOrEqual(60);
 
-      // 4th request must be rejected
-      const req4 = await sendOtp(rateLimitPhone);
-      expect(req4.success).toBe(false);
-      expect(req4.error).toContain('Too many OTP requests');
+      // Clean up test rows
+      await db.delete(otpCodes).where(eq(otpCodes.phone, rateLimitPhone));
     });
 
     it('locks OTP code after 5 failed verification attempts', async () => {

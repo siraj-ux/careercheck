@@ -33,6 +33,7 @@ import {
   needsStudentIdentityPrompt,
   signupDataSchema,
 } from '@/lib/auth/signupSchema';
+import { formatOtpCountdown } from '@/lib/auth/otpCooldown';
 
 function SignupContent() {
   const router = useRouter();
@@ -58,13 +59,22 @@ function SignupContent() {
   const [ugYear, setUgYear] = useState<string>('');
   const [showAdditionalDetails, setShowAdditionalDetails] = useState(false);
   const [place, setPlace] = useState('');
-  const [sendViaWhatsapp, setSendViaWhatsapp] = useState(false);
 
   const [validatedSignup, setValidatedSignup] = useState<SignupData | null>(null);
   const [maxDate, setMaxDate] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mockNotice, setMockNotice] = useState<string | null>(null);
+  const [initialCooldownSeconds, setInitialCooldownSeconds] = useState(30);
+  const [sendCooldown, setSendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (sendCooldown <= 0) return;
+    const interval = setInterval(() => {
+      setSendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [sendCooldown]);
 
   useEffect(() => {
     fetch('/api/auth/session')
@@ -106,7 +116,7 @@ function SignupContent() {
 
     const digitsOnly = phoneNumber.replace(/\D/g, '');
     if (digitsOnly.length < 10) {
-      setError('Please enter a valid 10-digit mobile number.');
+      setError('Please enter a valid 10-digit WhatsApp number.');
       return;
     }
 
@@ -140,7 +150,6 @@ function SignupContent() {
         body: JSON.stringify({
           action: 'send',
           phone: fullPhone,
-          channel: sendViaWhatsapp ? 'whatsapp' : 'sms',
           signupData: parsed.data,
         }),
       });
@@ -159,6 +168,9 @@ function SignupContent() {
       }
 
       if (!res.ok || !data.success) {
+        if (typeof data.retryAfterSeconds === 'number' && data.retryAfterSeconds > 0) {
+          setSendCooldown(data.retryAfterSeconds);
+        }
         setError(data.error || 'Failed to send verification code. Please try again.');
         return;
       }
@@ -167,6 +179,11 @@ function SignupContent() {
         setMockNotice(`Development mode: your verification code is ${data.mockCode}`);
       }
 
+      setInitialCooldownSeconds(
+        typeof data.cooldownSeconds === 'number' && data.cooldownSeconds > 0
+          ? data.cooldownSeconds
+          : 30
+      );
       setValidatedSignup(parsed.data);
       setStep('otp');
     } catch {
@@ -221,7 +238,7 @@ function SignupContent() {
                     Sign up for CareerChecks
                   </h1>
                   <p className="text-sm text-zinc-600 leading-relaxed">
-                    Tell us a few details, verify your mobile number with an OTP, and start right away.
+                    Tell us a few details, verify your WhatsApp number with an OTP, and start right away.
                   </p>
                 </div>
 
@@ -318,13 +335,13 @@ function SignupContent() {
                     </div>
                   </div>
 
-                  {/* Mobile Number */}
+                  {/* WhatsApp Number */}
                   <div>
                     <label
                       htmlFor="signup-phone-input"
                       className="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5"
                     >
-                      Mobile Number
+                      WhatsApp Number
                     </label>
                     <div className="flex rounded-2xl border border-zinc-300 focus-within:border-indigo-600 focus-within:ring-2 focus-within:ring-indigo-100 overflow-hidden shadow-2xs transition-all">
                       <div className="flex items-center gap-1 bg-zinc-50 px-3.5 border-r border-zinc-200 text-xs sm:text-sm font-semibold text-zinc-700 select-none">
@@ -337,12 +354,18 @@ function SignupContent() {
                         inputMode="numeric"
                         required
                         value={phoneNumber}
-                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        onChange={(e) => {
+                          setPhoneNumber(e.target.value);
+                          if (sendCooldown > 0) setSendCooldown(0);
+                        }}
                         placeholder="98765 43210"
                         maxLength={14}
                         className="w-full px-4 py-3 text-sm sm:text-base font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
                       />
                     </div>
+                    <p className="mt-1.5 text-[11px] text-zinc-500">
+                      We will send your 6-digit verification code on WhatsApp.
+                    </p>
                   </div>
 
                   {/* Education Level */}
@@ -511,37 +534,21 @@ function SignupContent() {
                     )}
                   </div>
 
-                  {/* WhatsApp Toggle */}
-                  <div className="flex items-center gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5 hover:bg-zinc-50 transition-colors">
-                    <input
-                      id="signup-whatsapp-toggle"
-                      type="checkbox"
-                      checked={sendViaWhatsapp}
-                      onChange={(e) => setSendViaWhatsapp(e.target.checked)}
-                      className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
-                    />
-                    <label
-                      htmlFor="signup-whatsapp-toggle"
-                      className="text-xs text-zinc-700 cursor-pointer select-none"
-                    >
-                      <span className="font-semibold text-zinc-900">Send code via WhatsApp</span> (if
-                      SMS has delivery delay)
-                    </label>
-                  </div>
-
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || sendCooldown > 0}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 py-3.5 px-6 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 active:scale-98 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? (
                       <>
                         <RefreshCw className="h-4 w-4 animate-spin" />
-                        <span>Sending Verification Code...</span>
+                        <span>Sending WhatsApp Verification Code...</span>
                       </>
+                    ) : sendCooldown > 0 ? (
+                      <span className="font-mono">Wait {formatOtpCountdown(sendCooldown)} to resend</span>
                     ) : (
                       <>
-                        <span>Verify Phone & Create Account</span>
+                        <span>Verify WhatsApp & Create Account</span>
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}
@@ -564,11 +571,11 @@ function SignupContent() {
             ) : (
               <OtpVerifyStep
                 fullPhone={fullPhone}
-                sendViaWhatsapp={sendViaWhatsapp}
                 explicitRedirect={explicitRedirect}
                 redirectParam={redirectParam}
                 initialMockNotice={mockNotice}
-                editLabel="Edit signup details or phone"
+                initialCooldownSeconds={initialCooldownSeconds}
+                editLabel="Edit signup details or WhatsApp number"
                 signupData={validatedSignup ?? undefined}
                 onBack={() => {
                   setStep('form');

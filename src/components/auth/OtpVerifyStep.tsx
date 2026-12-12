@@ -10,13 +10,14 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { SignupData } from '@/lib/auth/signupSchema';
+import { formatOtpCountdown, formatOtpWaitLabel } from '@/lib/auth/otpCooldown';
 
 interface OtpVerifyStepProps {
   fullPhone: string;
-  sendViaWhatsapp: boolean;
   explicitRedirect?: string | null;
   redirectParam: string;
   initialMockNotice?: string | null;
+  initialCooldownSeconds?: number;
   editLabel?: string;
   signupData?: SignupData;
   onBack: () => void;
@@ -24,11 +25,11 @@ interface OtpVerifyStepProps {
 
 export function OtpVerifyStep({
   fullPhone,
-  sendViaWhatsapp,
   explicitRedirect = null,
   redirectParam,
   initialMockNotice = null,
-  editLabel = 'Wrong number? Edit',
+  initialCooldownSeconds = 30,
+  editLabel = 'Wrong WhatsApp number? Edit',
   signupData,
   onBack,
 }: OtpVerifyStepProps) {
@@ -36,8 +37,8 @@ export function OtpVerifyStep({
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const isVerifyingRef = useRef(false);
 
-  const [resendTimer, setResendTimer] = useState(30);
-  const [canResend, setCanResend] = useState(false);
+  const [resendTimer, setResendTimer] = useState(initialCooldownSeconds);
+  const canResend = resendTimer <= 0;
   const [resending, setResending] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,13 +54,7 @@ export function OtpVerifyStep({
   useEffect(() => {
     if (resendTimer <= 0) return;
     const interval = setInterval(() => {
-      setResendTimer((prev) => {
-        if (prev <= 1) {
-          setCanResend(true);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setResendTimer((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(interval);
   }, [resendTimer]);
@@ -75,14 +70,20 @@ export function OtpVerifyStep({
         body: JSON.stringify({
           action: 'send',
           phone: fullPhone,
-          channel: sendViaWhatsapp ? 'whatsapp' : 'sms',
           ...(signupData ? { signupData } : {}),
         }),
       });
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        setError(data.error || 'Too many attempts. Please wait a while before requesting again.');
+        if (typeof data.retryAfterSeconds === 'number' && data.retryAfterSeconds > 0) {
+          setResendTimer(data.retryAfterSeconds);
+          setError(
+            `Please wait ${formatOtpWaitLabel(data.retryAfterSeconds)} before requesting another OTP.`
+          );
+        } else {
+          setError(data.error || 'Please wait before requesting another code.');
+        }
         return;
       }
 
@@ -90,8 +91,11 @@ export function OtpVerifyStep({
         setMockNotice(`Development mode: new verification code is ${data.mockCode}`);
       }
 
-      setResendTimer(30);
-      setCanResend(false);
+      const nextCooldown =
+        typeof data.cooldownSeconds === 'number' && data.cooldownSeconds > 0
+          ? data.cooldownSeconds
+          : 60;
+      setResendTimer(nextCooldown);
       setOtp(['', '', '', '', '', '']);
       otpRefs.current[0]?.focus();
     } catch {
@@ -234,7 +238,7 @@ export function OtpVerifyStep({
           Enter Verification Code
         </h1>
         <p className="text-sm text-zinc-600 leading-relaxed">
-          We sent a 6-digit code to{' '}
+          We sent a 6-digit WhatsApp verification code to{' '}
           <span className="font-semibold text-zinc-900 font-mono">{fullPhone}</span>.
         </p>
       </div>
@@ -291,7 +295,7 @@ export function OtpVerifyStep({
             </button>
           ) : (
             <span className="font-medium text-zinc-500 font-mono">
-              Resend in 0:{resendTimer < 10 ? `0${resendTimer}` : resendTimer}
+              Resend in {formatOtpCountdown(resendTimer)}
             </span>
           )}
         </div>

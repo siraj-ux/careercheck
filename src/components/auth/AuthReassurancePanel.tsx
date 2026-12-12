@@ -16,7 +16,7 @@ export function AuthReassurancePanel() {
             Autosave, pause anytime, never sold.
           </h2>
           <p className="text-sm text-indigo-200 leading-relaxed max-w-sm">
-            Sign in with your phone number to access your psychometric test, college cutoff matches, and consultant roadmap.
+            Sign in with your WhatsApp number to access your psychometric test, college cutoff matches, and consultant roadmap.
           </p>
         </div>
 
@@ -36,7 +36,7 @@ export function AuthReassurancePanel() {
           <div className="flex items-start gap-3 text-xs text-indigo-100">
             <CheckCircle2 className="h-4 w-4 text-indigo-300 shrink-0 mt-0.5" />
             <div>
-              <span className="font-semibold text-white">No passwords to remember:</span> Instant secure access with a 6-digit SMS OTP.
+              <span className="font-semibold text-white">No passwords to remember:</span> Instant secure access with a 6-digit WhatsApp OTP.
             </div>
           </div>
         </div>

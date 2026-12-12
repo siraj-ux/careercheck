@@ -31,13 +31,13 @@ export async function POST(req: Request) {
             success: false,
             error:
               firstSignupErr ||
-              'Please enter a valid phone number with country code (e.g. +91 98765 43210)',
+              'Please enter a valid WhatsApp number with country code (e.g. +91 98765 43210)',
           },
           { status: 400 }
         );
       }
       const [existingUser] = await db
-        .select({ id: users.id })
+        .select({ id: users.id, name: users.name })
         .from(users)
         .where(eq(users.phone, parsed.data.phone))
         .limit(1);
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
           {
             success: false,
             alreadyExists: true,
-            error: 'An account with this mobile number already exists. Redirecting to sign in...',
+            error: 'An account with this WhatsApp number already exists. Redirecting to sign in...',
           },
           { status: 409 }
         );
@@ -58,15 +58,22 @@ export async function POST(req: Request) {
           {
             success: false,
             notRegistered: true,
-            error: 'No account found with this mobile number. Redirecting to sign up...',
+            error: 'No account found with this WhatsApp number. Redirecting to sign up...',
           },
           { status: 404 }
         );
       }
 
-      const result = await sendOtp(parsed.data.phone);
+      const otpRecipientName = parsed.data.signupData?.name || existingUser?.name || null;
+      const result = await sendOtp(parsed.data.phone, otpRecipientName);
       if (!result.success) {
-        return NextResponse.json(result, { status: 429 }); // 429 Too Many Requests
+        return NextResponse.json(result, {
+          status: result.rateLimited ? 429 : 502,
+          headers:
+            result.rateLimited && result.retryAfterSeconds
+              ? { 'Retry-After': String(result.retryAfterSeconds) }
+              : undefined,
+        });
       }
       return NextResponse.json(result);
     }

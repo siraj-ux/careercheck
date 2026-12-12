@@ -1,11 +1,16 @@
 import { cookies } from 'next/headers';
 import crypto from 'crypto';
-import { eq, and, gt, isNull, count } from 'drizzle-orm';
+import { eq, and, gt, isNull, desc } from 'drizzle-orm';
 import { db } from '@/server/db/client';
 import { users, authSessions, studentProfiles, consentRecords } from '@/server/db/schema/users';
 import { otpCodes } from '@/server/db/schema/system';
-import { sendFast2SmsOtp } from '@/server/sms/fast2sms';
+import { sendAiSensyWhatsAppOtp } from '@/server/whatsapp/aisensy';
 import { hasStudentCompletedTest } from '@/server/scoring/service';
+import {
+  OTP_COOLDOWN_WINDOW_MS,
+  formatOtpWaitLabel,
+  getOtpCooldownSeconds,
+} from '@/lib/auth/otpCooldown';
 import {
   EducationLevel,
   RegisteringAs,
@@ -18,8 +23,6 @@ import {
 
 const COOKIE_NAME = 'cc_session';
 const SESSION_EXPIRY_DAYS = 30;
-const MAX_OTP_SENDS_PER_WINDOW = 3;
-const OTP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_VERIFY_ATTEMPTS = 5;
 
 function hashToken(token: string): string {
@@ -144,7 +147,7 @@ export async function logoutUser(): Promise<void> {
 /**
  * Helper to check whether OTP mocking is active.
  * When OTP_MOCK_ENABLED=true, returns mock code '123456'.
- * When OTP_MOCK_ENABLED=false (or in production without mock flag), Fast2SMS is used for live delivery.
+ * When OTP_MOCK_ENABLED=false (or in production without mock flag), AiSensy WhatsApp OTP API is used for live delivery.
  */
 export function isOtpMockEnabled(): boolean {
   if (process.env.OTP_MOCK_ENABLED === 'true') return true;
@@ -153,39 +156,73 @@ export function isOtpMockEnabled(): boolean {
 }
 
 /**
- * Handles Phone + OTP send request with strict rate-limiting.
- * Uses Fast2SMS when OTP_MOCK_ENABLED is false.
+ * Handles WhatsApp Number + OTP send request with progressive cooldown limits:
+ * 1st -> 30s, 2nd -> 1m, 3rd -> 5m, 4th+ -> 10m.
+ * Uses AiSensy WhatsApp OTP API when OTP_MOCK_ENABLED is false.
  */
-export async function sendOtp(phone: string): Promise<{ success: boolean; error?: string; mockCode?: string }> {
+export async function sendOtp(
+  phone: string,
+  userName?: string | null
+): Promise<{
+  success: boolean;
+  error?: string;
+  mockCode?: string;
+  rateLimited?: boolean;
+  retryAfterSeconds?: number;
+  cooldownSeconds?: number;
+  attemptCount?: number;
+}> {
   const isMock = isOtpMockEnabled();
   const now = new Date();
-  const windowStart = new Date(now.getTime() - OTP_WINDOW_MS).toISOString();
+  const windowStart = new Date(now.getTime() - OTP_COOLDOWN_WINDOW_MS).toISOString();
 
   try {
-    // Rate-limiting check: max 3 OTP requests per phone in 10 minutes
-    const [recentRequests] = await db
-      .select({ count: count() })
+    // Progressive cooldown check: look at unconsumed OTP streak in current 30m window
+    const recentRows = await db
+      .select({
+        id: otpCodes.id,
+        createdAt: otpCodes.createdAt,
+        consumedAt: otpCodes.consumedAt,
+      })
       .from(otpCodes)
-      .where(and(eq(otpCodes.phone, phone), gt(otpCodes.createdAt, windowStart)));
+      .where(and(eq(otpCodes.phone, phone), gt(otpCodes.createdAt, windowStart)))
+      .orderBy(desc(otpCodes.createdAt));
 
-    if (recentRequests && recentRequests.count >= MAX_OTP_SENDS_PER_WINDOW) {
-      return {
-        success: false,
-        error: 'Too many OTP requests for this phone number. Please wait a few minutes before trying again.',
-      };
+    const activeStreak: typeof recentRows = [];
+    for (const row of recentRows) {
+      if (row.consumedAt !== null) break;
+      activeStreak.push(row);
+    }
+
+    if (activeStreak.length > 0) {
+      const latestSentMs = new Date(activeStreak[0].createdAt).getTime();
+      const requiredCooldown = getOtpCooldownSeconds(activeStreak.length);
+      const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - latestSentMs) / 1000));
+      const remainingSeconds = requiredCooldown - elapsedSeconds;
+
+      if (remainingSeconds > 0) {
+        return {
+          success: false,
+          rateLimited: true,
+          retryAfterSeconds: remainingSeconds,
+          cooldownSeconds: remainingSeconds,
+          attemptCount: activeStreak.length,
+          error: `Please wait ${formatOtpWaitLabel(remainingSeconds)} before requesting another OTP.`,
+        };
+      }
     }
 
     const code = isMock ? '123456' : `${crypto.randomInt(100000, 999999)}`;
     const codeHash = hashToken(code);
     const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString(); // 10 minutes
 
-    // When mock is false, dispatch the 6-digit OTP via Fast2SMS Smart OTP provider
+    // When mock is false, dispatch the 6-digit OTP via AiSensy WhatsApp API
     if (!isMock) {
-      const smsResult = await sendFast2SmsOtp({ phone, code });
-      if (!smsResult.success) {
+      const waResult = await sendAiSensyWhatsAppOtp({ phone, code, userName });
+      if (!waResult.success) {
         return {
           success: false,
-          error: smsResult.error || 'Failed to dispatch SMS verification code via Fast2SMS.',
+          error: waResult.error || 'Failed to dispatch WhatsApp verification code via AiSensy.',
         };
       }
     }
@@ -199,9 +236,15 @@ export async function sendOtp(phone: string): Promise<{ success: boolean; error?
       createdAt: now.toISOString(),
     });
 
+    const newAttemptCount = activeStreak.length + 1;
+    const nextCooldownSeconds = getOtpCooldownSeconds(newAttemptCount);
+
     return {
       success: true,
       mockCode: isMock ? '123456' : undefined,
+      cooldownSeconds: nextCooldownSeconds,
+      retryAfterSeconds: nextCooldownSeconds,
+      attemptCount: newAttemptCount,
     };
   } catch (err: unknown) {
     if (isMock) {

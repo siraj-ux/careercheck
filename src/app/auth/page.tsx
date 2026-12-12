@@ -19,6 +19,7 @@ import {
   extractTenDigitPhone,
   needsStudentIdentityPrompt,
 } from '@/lib/auth/signupSchema';
+import { formatOtpCountdown } from '@/lib/auth/otpCooldown';
 
 function AuthContent() {
   const router = useRouter();
@@ -36,12 +37,21 @@ function AuthContent() {
   const [phoneNumber, setPhoneNumber] = useState(() =>
     extractTenDigitPhone(prefillPhoneParam)
   );
-  const [sendViaWhatsapp, setSendViaWhatsapp] = useState(false);
 
   // UI state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mockNotice, setMockNotice] = useState<string | null>(null);
+  const [initialCooldownSeconds, setInitialCooldownSeconds] = useState(30);
+  const [sendCooldown, setSendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (sendCooldown <= 0) return;
+    const interval = setInterval(() => {
+      setSendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [sendCooldown]);
 
   // Check if user is already logged in on mount
   useEffect(() => {
@@ -79,7 +89,7 @@ function AuthContent() {
 
     const digitsOnly = phoneNumber.replace(/\D/g, '');
     if (digitsOnly.length < 10) {
-      setError('Please enter a valid 10-digit mobile number.');
+      setError('Please enter a valid 10-digit WhatsApp number.');
       return;
     }
 
@@ -91,7 +101,6 @@ function AuthContent() {
         body: JSON.stringify({
           action: 'send',
           phone: fullPhone,
-          channel: sendViaWhatsapp ? 'whatsapp' : 'sms',
         }),
       });
       const data = await res.json();
@@ -109,6 +118,9 @@ function AuthContent() {
       }
 
       if (!res.ok || !data.success) {
+        if (typeof data.retryAfterSeconds === 'number' && data.retryAfterSeconds > 0) {
+          setSendCooldown(data.retryAfterSeconds);
+        }
         setError(data.error || 'Failed to send verification code. Please try again.');
         setLoading(false);
         return;
@@ -118,6 +130,11 @@ function AuthContent() {
         setMockNotice(`Development mode: your verification code is ${data.mockCode}`);
       }
 
+      setInitialCooldownSeconds(
+        typeof data.cooldownSeconds === 'number' && data.cooldownSeconds > 0
+          ? data.cooldownSeconds
+          : 30
+      );
       setStep('otp');
     } catch {
       setError('A network error occurred while connecting to the server.');
@@ -154,15 +171,15 @@ function AuthContent() {
               /* SCREEN 1: Phone Entry */
               <div>
                 <div className="space-y-2">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200/70">
                     <Smartphone className="h-3.5 w-3.5" />
-                    <span>Phone Verification</span>
+                    <span>WhatsApp Verification</span>
                   </div>
                   <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950">
                     Sign in or Create Account
                   </h1>
                   <p className="text-sm text-zinc-600 leading-relaxed">
-                    Enter your mobile number to get a 6-digit SMS verification code. No passwords required.
+                    Enter your WhatsApp number to get a 6-digit WhatsApp verification code. No passwords required.
                   </p>
                 </div>
 
@@ -170,7 +187,7 @@ function AuthContent() {
                   <div className="mt-6 flex items-start gap-3 rounded-2xl bg-indigo-50 p-4 border border-indigo-200 text-indigo-900 text-xs sm:text-sm">
                     <CheckCircle2 className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5" />
                     <div>
-                      You already have an account with this mobile number. Verify with OTP to sign in.
+                      You already have an account with this WhatsApp number. Verify with WhatsApp OTP to sign in.
                     </div>
                   </div>
                 )}
@@ -192,7 +209,7 @@ function AuthContent() {
                 <form onSubmit={handleSendOtp} className="mt-8 space-y-6">
                   <div>
                     <label htmlFor="phone-input" className="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-2">
-                      Mobile Number
+                      WhatsApp Number
                     </label>
                     <div className="flex rounded-2xl border border-zinc-300 focus-within:border-indigo-600 focus-within:ring-2 focus-within:ring-indigo-100 overflow-hidden shadow-2xs transition-all">
                       <div className="flex items-center gap-1 bg-zinc-50 px-3.5 border-r border-zinc-200 text-sm font-semibold text-zinc-700 select-none">
@@ -205,44 +222,35 @@ function AuthContent() {
                         inputMode="numeric"
                         autoFocus
                         value={phoneNumber}
-                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        onChange={(e) => {
+                          setPhoneNumber(e.target.value);
+                          if (sendCooldown > 0) setSendCooldown(0);
+                        }}
                         placeholder="98765 43210"
                         maxLength={14}
                         className="w-full px-4 py-3.5 text-base sm:text-lg font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
                       />
                     </div>
                     <p className="mt-2 text-xs text-zinc-500">
-                      Standard Indian 10-digit mobile number.
+                      Enter your 10-digit WhatsApp number. We will send a 6-digit verification code on WhatsApp.
                     </p>
-                  </div>
-
-                  {/* WhatsApp Option (Section Module 2) */}
-                  <div className="flex items-center gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5 hover:bg-zinc-50 transition-colors">
-                    <input
-                      id="whatsapp-toggle"
-                      type="checkbox"
-                      checked={sendViaWhatsapp}
-                      onChange={(e) => setSendViaWhatsapp(e.target.checked)}
-                      className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
-                    />
-                    <label htmlFor="whatsapp-toggle" className="text-xs text-zinc-700 cursor-pointer select-none">
-                      <span className="font-semibold text-zinc-900">Send code via WhatsApp</span> (if SMS has delivery delay)
-                    </label>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={loading || phoneNumber.replace(/\D/g, '').length < 10}
+                    disabled={loading || sendCooldown > 0 || phoneNumber.replace(/\D/g, '').length < 10}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 py-3.5 px-6 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 active:scale-98 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? (
                       <>
                         <RefreshCw className="h-4 w-4 animate-spin" />
-                        <span>Sending Code...</span>
+                        <span>Sending WhatsApp Code...</span>
                       </>
+                    ) : sendCooldown > 0 ? (
+                      <span className="font-mono">Wait {formatOtpCountdown(sendCooldown)} to resend</span>
                     ) : (
                       <>
-                        <span>Send 6-Digit Code</span>
+                        <span>Send WhatsApp OTP</span>
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}
@@ -253,7 +261,7 @@ function AuthContent() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div className="flex items-center justify-center sm:justify-start gap-2 text-zinc-500">
                       <Lock className="h-3.5 w-3.5 text-emerald-600" />
-                      <span>Your phone number is strictly private and never sold.</span>
+                      <span>Your WhatsApp number is strictly private and never sold.</span>
                     </div>
                     <Link
                       href={signupHref}
@@ -270,10 +278,10 @@ function AuthContent() {
             ) : (
               <OtpVerifyStep
                 fullPhone={fullPhone}
-                sendViaWhatsapp={sendViaWhatsapp}
                 explicitRedirect={explicitRedirect}
                 redirectParam={redirectParam}
                 initialMockNotice={mockNotice}
+                initialCooldownSeconds={initialCooldownSeconds}
                 onBack={() => {
                   setStep('phone');
                   setError(null);
