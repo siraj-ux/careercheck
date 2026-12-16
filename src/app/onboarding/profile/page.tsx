@@ -37,6 +37,7 @@ import {
   needsStudentIdentityPrompt,
   resolveAssessmentLevel,
 } from '@/lib/auth/signupSchema';
+import { PercentageInput } from '@/components/profile/PercentageInput';
 
 type LevelType = 'UG' | 'PG';
 type Step = 1 | 2 | 3 | 4;
@@ -934,7 +935,7 @@ function ProfileIntakeContent() {
                                     <select
                                       value={entry.label}
                                       onChange={(e) => handleUpdateTermRow(idx, 'label', e.target.value)}
-                                      className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 outline-none"
+                                      className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-white px-2.5 sm:px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 outline-none"
                                     >
                                       {selectableSchoolClasses.map((s) => (
                                         <option key={s.value} value={`Class ${s.value}`}>
@@ -948,23 +949,14 @@ function ProfileIntakeContent() {
                                       value={entry.label}
                                       onChange={(e) => handleUpdateTermRow(idx, 'label', e.target.value)}
                                       placeholder="e.g. Class 10"
-                                      className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 outline-none"
+                                      className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 outline-none"
                                     />
                                   )}
-                                  <div className="relative w-28">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={100}
-                                      step={0.1}
-                                      value={entry.percent}
-                                      onChange={(e) =>
-                                        handleUpdateTermRow(idx, 'percent', e.target.value)
-                                      }
-                                      className="w-full rounded-xl border border-zinc-300 bg-white pl-3 pr-7 py-2 text-xs font-mono text-zinc-800 focus:border-indigo-600 outline-none"
-                                    />
-                                    <span className="absolute right-2.5 top-2 text-xs text-zinc-500">%</span>
-                                  </div>
+                                  <PercentageInput
+                                    value={entry.percent}
+                                    ariaLabel={`${entry.label} percentage`}
+                                    onChange={(val) => handleUpdateTermRow(idx, 'percent', val)}
+                                  />
                                   {termMarks.length > 1 && (
                                     <button
                                       type="button"
@@ -1158,22 +1150,13 @@ function ProfileIntakeContent() {
                                     value={entry.label}
                                     onChange={(e) => handleUpdateTermRow(idx, 'label', e.target.value)}
                                     placeholder={termMarksType === 'year' ? 'Year 1' : 'Semester 1'}
-                                    className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 outline-none"
+                                    className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 outline-none"
                                   />
-                                  <div className="relative w-28">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={100}
-                                      step={0.1}
-                                      value={entry.percent}
-                                      onChange={(e) =>
-                                        handleUpdateTermRow(idx, 'percent', e.target.value)
-                                      }
-                                      className="w-full rounded-xl border border-zinc-300 bg-white pl-3 pr-7 py-2 text-xs font-mono text-zinc-800 focus:border-indigo-600 outline-none"
-                                    />
-                                    <span className="absolute right-2.5 top-2 text-xs text-zinc-500">%</span>
-                                  </div>
+                                  <PercentageInput
+                                    value={entry.percent}
+                                    ariaLabel={`${entry.label || 'Term'} percentage`}
+                                    onChange={(val) => handleUpdateTermRow(idx, 'percent', val)}
+                                  />
                                   {termMarks.length > 1 && (
                                     <button
                                       type="button"
