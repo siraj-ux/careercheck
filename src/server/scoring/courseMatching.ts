@@ -9,7 +9,7 @@ export interface CourseEntity {
 
 export interface CourseMatchingParams {
   level?: 'UG' | 'PG' | string | null;
-  stream?: string | null; // 'Science PCM', 'Science PCB', 'Commerce', 'Arts/Humanities', 'Other'
+  stream?: string | null; // 'Science PCM', 'Science PCB', 'PCM + CS', 'PCB + CS', 'Commerce', 'Arts/Humanities', 'Other'
   riasecScores: Record<RiasecLetter, number>;
   aptitudeScores: {
     logical: number;
@@ -76,7 +76,7 @@ function isStreamCompatible(courseCategory: string, courseName: string, studentS
     return true; // Eligible for Medical, BSc, BCA, BBA, BCom, Other degrees
   }
 
-  // Science PCM (Physics, Chemistry, Mathematics)
+  // Science PCM / PCM + CS (Physics, Chemistry, Mathematics / Computer Science)
   if (stream.includes('pcm') || (stream.includes('science') && !stream.includes('pcb'))) {
     if (cat === 'MEDICAL') {
       const isClinicalDoctor = nameLower.startsWith('mbbs') || nameLower.startsWith('bds') || nameLower.startsWith('bams') || nameLower.startsWith('bhms');

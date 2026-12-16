@@ -33,7 +33,16 @@ export const studentProfiles = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     board: text('board', { enum: ['CBSE', 'ICSE', 'State', 'Other'] }),
     stream: text('stream', {
-      enum: ['Science PCM', 'Science PCB', 'Commerce', 'Arts/Humanities', 'Other', 'Undecided'],
+      enum: [
+        'Science PCM',
+        'Science PCB',
+        'PCM + CS',
+        'PCB + CS',
+        'Commerce',
+        'Arts/Humanities',
+        'Other',
+        'Undecided',
+      ],
     }),
     marksPercent: real('marks_percent'),
     academicCompleted: integer('academic_completed'), // 1 = completed 12th/UG, 0 = currently studying / not completed

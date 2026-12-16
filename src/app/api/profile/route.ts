@@ -39,7 +39,16 @@ const profileUpdateSchema = z
     course: z.enum(UG_COURSES).nullable().optional(),
     board: z.enum(['CBSE', 'ICSE', 'State', 'Other']).nullable().optional(),
     stream: z
-      .enum(['Science PCM', 'Science PCB', 'Commerce', 'Arts/Humanities', 'Other', 'Undecided'])
+      .enum([
+        'Science PCM',
+        'Science PCB',
+        'PCM + CS',
+        'PCB + CS',
+        'Commerce',
+        'Arts/Humanities',
+        'Other',
+        'Undecided',
+      ])
       .nullable()
       .optional(),
     marksPercent: z.number().min(0).max(100).nullable().optional(),

@@ -321,6 +321,8 @@ export function AdminAssignmentQueue({
               <option value="all">All Streams</option>
               <option value="Science PCM">Science PCM</option>
               <option value="Science PCB">Science PCB</option>
+              <option value="PCM + CS">PCM + CS</option>
+              <option value="PCB + CS">PCB + CS</option>
               <option value="Commerce">Commerce</option>
               <option value="Arts/Humanities">Arts/Humanities</option>
               <option value="Other">Other</option>

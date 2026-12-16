@@ -212,6 +212,8 @@ describe('Strict Database Course Suggestion & Real-Time Admin CRUD Reflection', 
       { stream: 'Commerce', level: 'UG' },
       { stream: 'Science PCB', level: 'UG' },
       { stream: 'Science PCM', level: 'UG' },
+      { stream: 'PCM + CS', level: 'UG' },
+      { stream: 'PCB + CS', level: 'UG' },
       { stream: 'Science PCMB', level: 'UG' },
       { stream: 'Other / Vocational', level: 'PG' },
     ];

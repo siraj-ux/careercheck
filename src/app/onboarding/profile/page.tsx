@@ -864,6 +864,12 @@ function ProfileIntakeContent() {
                           )}
                           <option value="Science PCM">Science PCM (Physics, Chem, Math)</option>
                           <option value="Science PCB">Science PCB (Physics, Chem, Bio)</option>
+                          <option value="PCM + CS">
+                            PCM + CS (Physics, Chemistry, Mathematics, Computer Science)
+                          </option>
+                          <option value="PCB + CS">
+                            PCB + CS (Physics, Chemistry, Biology, Computer Science)
+                          </option>
                           <option value="Commerce">Commerce with / without Math</option>
                           <option value="Arts/Humanities">Arts / Humanities</option>
                           <option value="Other">Other Vocational Stream</option>
